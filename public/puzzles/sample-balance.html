@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Balance Puzzle</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #fff; color: #18181b; }
+    .card { max-width: 460px; margin: 0 auto; text-align: center; }
+    .equation { font-size: 28px; font-weight: 700; margin: 20px 0; }
+    .controls { display: flex; gap: 10px; justify-content: center; align-items: center; margin: 16px 0; }
+    button { padding: 8px 16px; border: 1px solid #d4d4d8; border-radius: 8px; background: #fff; cursor: pointer; font-size: 16px; }
+    button.primary { background: #18181b; color: #fff; border-color: #18181b; }
+    .status { margin-top: 14px; font-size: 14px; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Balance the Equation</h2>
+    <p>Choose the value of <strong>x</strong> so both sides are equal:</p>
+    <div class="equation">3x + 4 = 19</div>
+    <div class="controls">
+      <button id="minus">−</button>
+      <span style="font-size:20px;min-width:60px;">x = <strong id="val">1</strong></span>
+      <button id="plus">+</button>
+    </div>
+    <button id="check" class="primary">Check Answer</button>
+    <div id="status" class="status"></div>
+  </div>
+  <script>
+    let x = 1;
+    const val = document.getElementById("val");
+    const status = document.getElementById("status");
+    document.getElementById("minus").onclick = () => { x--; val.textContent = x; };
+    document.getElementById("plus").onclick = () => { x++; val.textContent = x; };
+    document.getElementById("check").onclick = () => {
+      if (3 * x + 4 === 19) {
+        status.style.color = "#059669";
+        status.textContent = "Solved! Marking lesson complete...";
+        window.parent.postMessage({ type: "PUZZLE_SOLVED", score: 100 }, "*");
+      } else {
+        status.style.color = "#dc2626";
+        status.textContent = `Left side is ${3 * x + 4}, not 19. Try again!`;
+      }
+    };
+  </script>
+</body>
+</html>
