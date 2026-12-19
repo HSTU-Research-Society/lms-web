@@ -37,6 +37,9 @@ export default async function CoursePage({
   const completedCount = (progressRows ?? []).filter((p) => p.status === "completed").length;
   const pct = lessonList.length > 0 ? Math.round((completedCount / lessonList.length) * 100) : 0;
 
+  const nextLesson =
+    lessonList.find((l) => progressMap.get(l.id)?.status !== "completed") ?? lessonList[0];
+
   // Group lessons by section_title preserving order
   const sections: { title: string; items: typeof lessonList }[] = [];
   for (const lesson of lessonList) {
@@ -49,71 +52,104 @@ export default async function CoursePage({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Link href="/" className="text-xs text-zinc-500 hover:underline">
-          ← All courses
-        </Link>
-        <h1 className="text-2xl font-semibold text-zinc-900">{course.title}</h1>
-        {course.description && <p className="text-sm text-zinc-600">{course.description}</p>}
+    <div className="min-h-[80vh] bg-canvas">
+      <div className="border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-5xl px-6 py-12">
+          <Link
+            href="/dashboard"
+            className="font-mono text-xs uppercase tracking-wider text-cobalt hover:underline"
+          >
+            ← My Learning
+          </Link>
+          <h1 className="phi-h2 mt-3 font-semibold text-ink">{course.title}</h1>
+          {course.description && (
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted">
+              {course.description}
+            </p>
+          )}
 
-        <div className="pt-2">
-          <div className="flex items-center justify-between text-xs text-zinc-500">
-            <span>
-              {completedCount} of {lessonList.length} lessons completed
-            </span>
-            <span>{pct}%</span>
-          </div>
-          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-200">
-            <div className="h-full bg-zinc-900 transition-all" style={{ width: `${pct}%` }} />
+          <div className="mt-7 flex flex-wrap items-center gap-6">
+            {nextLesson && (
+              <Link
+                href={`/courses/${course.slug}/${nextLesson.id}`}
+                className="rounded-md bg-cobalt px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-cobalt-hover"
+              >
+                {completedCount > 0 ? "Continue Learning" : "Start Course"}
+              </Link>
+            )}
+            <div className="flex items-center gap-3">
+              <div className="h-1.5 w-36 overflow-hidden rounded-full bg-slate-surface">
+                <div className="h-full bg-cobalt transition-all" style={{ width: `${pct}%` }} />
+              </div>
+              <span className="font-mono text-xs text-muted">
+                {completedCount} / {lessonList.length} COMPLETED
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {sections.map((section) => (
-          <div
-            key={section.title}
-            className="overflow-hidden rounded-lg border border-zinc-200 bg-white"
-          >
-            <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-zinc-600">
-              {section.title}
-            </div>
-            <div className="divide-y divide-zinc-100">
-              {section.items.map((lesson) => {
-                const p = progressMap.get(lesson.id);
-                return (
-                  <Link
-                    key={lesson.id}
-                    href={`/courses/${course.slug}/${lesson.id}`}
-                    className="flex items-center justify-between px-4 py-3 hover:bg-zinc-50"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-zinc-900">{lesson.title}</p>
-                      <p className="text-xs capitalize text-zinc-500">{lesson.type}</p>
-                    </div>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
-                        p?.status === "completed"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : p
-                            ? "bg-amber-50 text-amber-700"
-                            : "text-zinc-400"
-                      }`}
+      <div className="mx-auto max-w-5xl space-y-6 px-6 py-10">
+        {sections.map((section) => {
+          const secCompleted = section.items.filter(
+            (item) => progressMap.get(item.id)?.status === "completed"
+          ).length;
+
+          return (
+            <div
+              key={section.title}
+              className="overflow-hidden rounded-lg border border-slate-200 bg-white"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-surface px-5 py-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink">
+                  {section.title}
+                </span>
+                <span className="font-mono text-xs text-emerald-700">
+                  {secCompleted} / {section.items.length}
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {section.items.map((lesson) => {
+                  const p = progressMap.get(lesson.id);
+                  return (
+                    <Link
+                      key={lesson.id}
+                      href={`/courses/${course.slug}/${lesson.id}`}
+                      className="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-surface/50"
                     >
-                      {p
-                        ? `${p.status}${p.score !== null ? ` (${p.score}${p.max_score ? `/${p.max_score}` : ""})` : ""}`
-                        : "Not started"}
-                    </span>
-                  </Link>
-                );
-              })}
+                      <div>
+                        <p className="text-sm font-semibold text-ink">{lesson.title}</p>
+                        <p className="text-xs capitalize text-muted">{lesson.type}</p>
+                      </div>
+                      <span
+                        className={`shrink-0 font-mono text-xs ${
+                          p?.status === "completed"
+                            ? "font-semibold text-emerald-700"
+                            : p
+                              ? "font-medium text-amber-700"
+                              : "text-slate-400"
+                        }`}
+                      >
+                        {p?.status === "completed"
+                          ? p.score !== null
+                            ? `${p.score}${p.max_score ? ` / ${p.max_score}` : ""}`
+                            : "✓ Completed"
+                          : p
+                            ? p.status
+                            : "Not started"}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
+
         {sections.length === 0 && (
-          <p className="rounded-lg border border-zinc-200 bg-white p-6 text-center text-sm text-zinc-500">
-            No lessons published in this course yet.
+          <p className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-muted">
+            No lessons published in this cohort yet.
           </p>
         )}
       </div>

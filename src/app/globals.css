@@ -1,7 +1,60 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+@theme {
+  --color-canvas: #fafbfd;
+  --color-void: #070b14;
+  --color-slate-surface: #f1f4f9;
+  --color-void-surface: #101829;
+  --color-ink: #0f172a;
+  --color-muted: #526075;
+  --color-cobalt: #0056d2;
+  --color-cobalt-hover: #00419e;
+  --color-warp-gold: #d4a853;
+
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-instrument), Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background-color: #fafafa;
-  color: #18181b;
+  background-color: #fafbfd;
+  color: #0f172a;
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  line-height: 1.618;
+}
+
+.phi-h1 {
+  font-size: clamp(2.618rem, 4.8vw, 4.236rem);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+
+.phi-h2 {
+  font-size: clamp(1.85rem, 3.2vw, 2.618rem);
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+}
+
+.phi-h3 {
+  font-size: 1.618rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.golden-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3rem;
+}
+
+@media (min-width: 1024px) {
+  .golden-split {
+    grid-template-columns: 1.618fr 1fr;
+    gap: 4.236rem;
+  }
 }

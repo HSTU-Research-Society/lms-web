@@ -1,46 +1,54 @@
 import type { Metadata } from "next";
-import Script from "next/script";
-import { createClient } from "@/lib/supabase/server";
+import { Plus_Jakarta_Sans, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
+import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import "./globals.css";
 
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  display: "swap"
+});
+
+const instrument = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-instrument",
+  display: "swap"
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-jetbrains",
+  display: "swap"
+});
+
 export const metadata: Metadata = {
-  title: "LMS",
-  description: "Lean invite-only learning platform"
+  title: "HSTU Research Society — The Pursuit of Inquiry",
+  description:
+    "An invite-only academic sanctuary by HSTU Research Society cultivating first-principles thinking, rigorous methodology, and honest discovery."
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-
-  let profile: { email?: string; full_name?: string; avatar_url?: string } | null = null;
-  if (user) {
-    const { data } = await supabase
-      .from("profiles")
-      .select("email, full_name, avatar_url")
-      .eq("id", user.id)
-      .single();
-    profile = data ?? { email: user.email };
-  }
-
-  const gaId = process.env.NEXT_PUBLIC_GA_ID;
-  const gaScriptBase = process.env.NEXT_PUBLIC_GA_SCRIPT_BASE;
-
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen antialiased">
-        {gaId && gaScriptBase && (
-          <>
-            <Script src={`${gaScriptBase}?id=${gaId}`} strategy="afterInteractive" />
-            <Script id="ga4-init" strategy="afterInteractive">
-              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');`}
-            </Script>
-          </>
-        )}
-        <Navbar user={profile} />
-        <main className="mx-auto max-w-4xl px-4 py-8">{children}</main>
+    <html
+      lang="en"
+      className={`${jakarta.variable} ${instrument.variable} ${jetbrains.variable}`}
+    >
+      <body className="flex min-h-screen flex-col bg-canvas text-ink antialiased selection:bg-cobalt/15 selection:text-cobalt">
+        <GoogleAnalytics />
+        <Navbar />
+        <main className="flex-1">{children}</main>
+        <footer className="border-t border-slate-200 bg-white">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-6 py-7 text-xs text-muted sm:flex-row">
+            <p>© {new Date().getFullYear()} HSTU Research Society</p>
+            <p className="font-mono text-[11px] tracking-wider text-slate-400">
+              AD ASTRA PER SCIENTIAM
+            </p>
+          </div>
+        </footer>
       </body>
     </html>
   );

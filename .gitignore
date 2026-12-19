@@ -3,3 +3,6 @@ node_modules
 .env*.local
 .vercel
 *.log
+tsconfig.tsbuildinfo
+lms-web-ui-upgrade/
+lms-web-ui-upgrade.zip

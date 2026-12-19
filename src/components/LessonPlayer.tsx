@@ -69,7 +69,11 @@ export function LessonPlayer({
   async function markComplete(score?: number) {
     const data = await callProgress("complete", score);
     if (data) {
-      trackEvent("lesson_complete", { course_id: lesson.course_id, lesson_id: lesson.id });
+      trackEvent("lesson_complete", {
+        course_id: lesson.course_id,
+        lesson_id: lesson.id,
+        lesson_type: lesson.type
+      });
     }
   }
 
@@ -85,6 +89,10 @@ export function LessonPlayer({
     const data = await callProgress("init_assignment");
     if (data?.telegramUrl) {
       setTelegramLink(data.telegramUrl);
+      trackEvent("assignment_telegram_open", {
+        course_id: lesson.course_id,
+        lesson_id: lesson.id
+      });
       window.open(data.telegramUrl, "_blank", "noopener,noreferrer");
     }
   }
@@ -105,6 +113,10 @@ export function LessonPlayer({
       setProgress(data.progress);
       setDriveUrl("");
       setMessage("Link forwarded to the admin group.");
+      trackEvent("assignment_drive_submit", {
+        course_id: lesson.course_id,
+        lesson_id: lesson.id
+      });
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Submission failed");
     } finally {
@@ -118,17 +130,23 @@ export function LessonPlayer({
     : "";
 
   return (
-    <div className="space-y-6">
-      {/* Status Badge */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-8">
+      {/* Header & Status Badge */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-6">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <p className="font-mono text-xs uppercase tracking-[0.16em] text-cobalt">
             {lesson.section_title} · {lesson.type}
           </p>
-          <h1 className="mt-1 text-2xl font-semibold text-zinc-900">{lesson.title}</h1>
+          <h1 className="phi-h2 mt-2 font-semibold text-ink">{lesson.title}</h1>
         </div>
         {progress && (
-          <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium capitalize text-zinc-700">
+          <span
+            className={`rounded-full px-3.5 py-1 font-mono text-xs font-medium capitalize ${
+              progress.status === "completed"
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-slate-surface text-ink"
+            }`}
+          >
             {progress.status}
             {progress.score !== null &&
               ` (${progress.score}${progress.max_score ? `/${progress.max_score}` : ""})`}
@@ -138,9 +156,9 @@ export function LessonPlayer({
 
       {/* VIDEO */}
       {lesson.type === "video" && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {embedVideoUrl && (
-            <div className="aspect-video w-full overflow-hidden rounded-lg border border-zinc-200 bg-black">
+            <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-void">
               <iframe
                 src={embedVideoUrl}
                 className="h-full w-full"
@@ -149,30 +167,34 @@ export function LessonPlayer({
               />
             </div>
           )}
-          {lesson.content.notes && <MarkdownKatex content={lesson.content.notes} />}
+          {lesson.content.notes && (
+            <div className="rounded-lg border border-slate-200 bg-canvas p-6">
+              <MarkdownKatex content={lesson.content.notes} />
+            </div>
+          )}
         </div>
       )}
 
       {/* READING (Markdown + KaTeX) */}
       {lesson.type === "reading" && lesson.content.markdown && (
-        <div className="rounded-lg border border-zinc-200 bg-white p-6">
+        <div className="text-base leading-[1.8] text-slate-700">
           <MarkdownKatex content={lesson.content.markdown} />
         </div>
       )}
 
       {/* QUIZ (Google Form + Auto-register 'participated') */}
       {lesson.type === "quiz" && (
-        <div className="space-y-4 rounded-lg border border-zinc-200 bg-white p-6">
+        <div className="space-y-5 rounded-lg border border-slate-200 bg-canvas p-6">
           {!quizStarted ? (
-            <div className="space-y-3">
-              <p className="text-sm text-zinc-600">
+            <div className="space-y-4">
+              <p className="text-sm leading-relaxed text-muted">
                 Clicking below registers your participation and loads the quiz. Use your same
-                Google account so your score syncs automatically.
+                registered Google account so your score syncs automatically.
               </p>
               <button
                 onClick={handleStartQuiz}
                 disabled={busy}
-                className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                className="rounded-md bg-cobalt px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-cobalt-hover disabled:opacity-50"
               >
                 {busy ? "Starting..." : "Take Quiz"}
               </button>
@@ -182,14 +204,14 @@ export function LessonPlayer({
               {embedFormUrl && (
                 <iframe
                   src={embedFormUrl}
-                  className="h-[680px] w-full rounded border border-zinc-200"
+                  className="h-[680px] w-full rounded-md border border-slate-200 bg-white"
                 >
                   Loading quiz...
                 </iframe>
               )}
               <button
                 onClick={() => window.location.reload()}
-                className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50"
+                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-ink transition hover:bg-slate-surface"
               >
                 I&apos;ve submitted — Refresh score
               </button>
@@ -200,44 +222,52 @@ export function LessonPlayer({
 
       {/* ASSIGNMENT (Telegram Deep-Link + Drive Fallback) */}
       {lesson.type === "assignment" && (
-        <div className="space-y-5 rounded-lg border border-zinc-200 bg-white p-6">
+        <div className="space-y-6 rounded-lg border border-slate-200 bg-canvas p-6">
           {lesson.content.instructions && <MarkdownKatex content={lesson.content.instructions} />}
 
-          <div className="space-y-2 border-t border-zinc-100 pt-4">
+          <div className="space-y-2 border-t border-slate-200 pt-5">
             <button
               onClick={handleInitTelegramAssignment}
               disabled={busy}
-              className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50"
+              className="rounded-md bg-cobalt px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-cobalt-hover disabled:opacity-50"
             >
               Submit Assignment via Telegram (up to 10 files, 2 GB each)
             </button>
             {telegramLink && (
-              <p className="text-xs text-zinc-600">
+              <p className="text-xs text-muted">
                 Telegram didn&apos;t open?{" "}
-                <a href={telegramLink} target="_blank" rel="noreferrer" className="underline">
+                <a
+                  href={telegramLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-cobalt underline"
+                >
                   Open bot link
                 </a>
               </p>
             )}
           </div>
 
-          <form onSubmit={handleDriveFallback} className="space-y-2 border-t border-zinc-100 pt-4">
-            <label className="block text-xs font-medium text-zinc-600">
+          <form
+            onSubmit={handleDriveFallback}
+            className="space-y-2 border-t border-slate-200 pt-5"
+          >
+            <label className="block text-xs font-medium text-muted">
               Don&apos;t use Telegram? Paste a Google Drive link instead:
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="url"
                 required
                 value={driveUrl}
                 onChange={(e) => setDriveUrl(e.target.value)}
                 placeholder="Paste shareable Google Drive link..."
-                className="flex-1 rounded-md border border-zinc-300 px-3 py-1.5 text-sm"
+                className="flex-1 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm text-ink focus:border-cobalt focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
+                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-ink transition hover:bg-slate-surface disabled:opacity-50"
               >
                 Send Link
               </button>
@@ -254,21 +284,25 @@ export function LessonPlayer({
             <iframe
               src={lesson.content.iframeUrl}
               sandbox="allow-scripts allow-same-origin"
-              className="h-[520px] w-full rounded-lg border border-zinc-200 bg-white"
+              className="h-[540px] w-full rounded-lg border border-slate-200 bg-white"
             />
           )}
         </div>
       )}
 
-      {message && <p className="text-sm text-zinc-700">{message}</p>}
+      {message && (
+        <p className="rounded-md border border-slate-200 bg-slate-surface px-4 py-2.5 text-sm text-ink">
+          {message}
+        </p>
+      )}
 
       {/* Footer Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6">
         <div>
           {prevLessonId && (
             <Link
               href={`/courses/${courseSlug}/${prevLessonId}`}
-              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              className="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium text-ink transition hover:bg-slate-surface"
             >
               ← Previous
             </Link>
@@ -276,23 +310,25 @@ export function LessonPlayer({
         </div>
 
         <div className="flex items-center gap-3">
-          {(lesson.type === "video" || lesson.type === "reading") &&
+          {(lesson.type === "video" ||
+            lesson.type === "reading" ||
+            lesson.type === "interactive") &&
             progress?.status !== "completed" && (
               <button
                 onClick={() => markComplete()}
                 disabled={busy}
-                className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+                className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white transition hover:bg-cobalt-hover disabled:opacity-50"
               >
-                Mark as Complete
+                Mark Complete
               </button>
             )}
 
           {nextLessonId && (
             <Link
               href={`/courses/${courseSlug}/${nextLessonId}`}
-              className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+              className="rounded-md border border-cobalt px-4 py-2 text-sm font-semibold text-cobalt transition hover:bg-cobalt/5"
             >
-              Next Lesson →
+              Next →
             </Link>
           )}
         </div>

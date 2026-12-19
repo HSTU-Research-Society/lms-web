@@ -37,6 +37,14 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// Keep "/" completely cookie-free so Vercel Edge CDN caches the public landing page.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/webhooks).*)"]
+  matcher: [
+    "/dashboard/:path*",
+    "/courses/:path*",
+    "/profile/:path*",
+    "/auth/:path*",
+    "/api/lessons/:path*",
+    "/api/assignments/:path*"
+  ]
 };
