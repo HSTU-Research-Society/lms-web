@@ -2,6 +2,28 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
+interface CourseWithLessons {
+  id: number;
+  slug: string;
+  title: string;
+  description: string | null;
+  image_url?: string | null;
+  instructor?: string | null;
+  duration?: string | null;
+  level?: string | null;
+  category?: string | null;
+  details?: string | null;
+  lessons:
+    | {
+        id: number;
+        section_title: string;
+        order_index: number;
+        title: string;
+        type: string;
+      }[]
+    | null;
+}
+
 export default async function CoursePage({
   params
 }: {
@@ -10,27 +32,19 @@ export default async function CoursePage({
   const { slug } = await params;
   const supabase = await createClient();
 
-  // Single parallel round-trip: course + nested lessons, and user's progress
-  const [{ data: course }, { data: progressRows }] = await Promise.all([
+  const [{ data: rawCourse }, { data: progressRows }] = await Promise.all([
     supabase
       .from("courses")
-      .select("id, slug, title, description, lessons(id, section_title, order_index, title, type)")
+      .select("*, lessons(id, section_title, order_index, title, type)")
       .eq("slug", slug)
       .single(),
     supabase.from("progress").select("lesson_id, status, score, max_score")
   ]);
 
-  if (!course) notFound();
+  if (!rawCourse) notFound();
+  const course = rawCourse as unknown as CourseWithLessons;
 
-  const lessonList = (
-    (course.lessons as unknown as {
-      id: number;
-      section_title: string;
-      order_index: number;
-      title: string;
-      type: string;
-    }[]) ?? []
-  ).slice();
+  const lessonList = (course.lessons ?? []).slice();
   lessonList.sort((a, b) => a.order_index - b.order_index);
 
   const lessonIdSet = new Set(lessonList.map((l) => l.id));
@@ -42,7 +56,6 @@ export default async function CoursePage({
   const nextLesson =
     lessonList.find((l) => progressMap.get(l.id)?.status !== "completed") ?? lessonList[0];
 
-  // Group lessons by section_title preserving order
   const sections: { title: string; items: typeof lessonList }[] = [];
   for (const lesson of lessonList) {
     const last = sections[sections.length - 1];
@@ -54,106 +67,183 @@ export default async function CoursePage({
   }
 
   return (
-    <div className="min-h-[80vh] bg-canvas">
-      <div className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-6 py-12">
-          <Link
-            href="/dashboard"
-            className="font-mono text-xs uppercase tracking-wider text-cobalt hover:underline"
-          >
-            ← My Learning
-          </Link>
-          <h1 className="phi-h2 mt-3 font-semibold text-ink">{course.title}</h1>
-          {course.description && (
-            <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted">
-              {course.description}
-            </p>
-          )}
+    <div className="min-h-[80vh] bg-canvas py-10">
+      <div className="mx-auto max-w-4xl space-y-6 px-6">
+        <Link
+          href="/dashboard"
+          className="inline-block font-mono text-xs uppercase tracking-wider text-cobalt hover:underline"
+        >
+          ← My Learning
+        </Link>
 
-          <div className="mt-7 flex flex-wrap items-center gap-6">
-            {nextLesson && (
-              <Link
-                href={`/courses/${course.slug}/${nextLesson.id}`}
-                className="rounded-md bg-cobalt px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-cobalt-hover"
-              >
-                {completedCount > 0 ? "Continue Learning" : "Start Course"}
-              </Link>
-            )}
-            <div className="flex items-center gap-3">
-              <div className="h-1.5 w-36 overflow-hidden rounded-full bg-slate-surface">
-                <div className="h-full bg-cobalt transition-all" style={{ width: `${pct}%` }} />
+        {/* Google Forms–style Wide Header Image Banner */}
+        {course.image_url && (
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-void shadow-xs">
+            <img
+              src={course.image_url}
+              alt={course.title}
+              className="h-48 w-full object-cover sm:h-64"
+            />
+          </div>
+        )}
+
+        {/* Google Forms–style Top Info & Metadata Card */}
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="h-2 w-full bg-cobalt" />
+          <div className="p-6 sm:p-8">
+            {(course.category || course.level) && (
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                {course.category && (
+                  <span className="rounded bg-slate-surface px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-cobalt">
+                    {course.category}
+                  </span>
+                )}
+                {course.level && (
+                  <span className="rounded border border-slate-200 px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
+                    {course.level}
+                  </span>
+                )}
               </div>
-              <span className="font-mono text-xs text-muted">
-                {completedCount} / {lessonList.length} COMPLETED
-              </span>
+            )}
+
+            <h1 className="phi-h2 font-semibold text-ink">{course.title}</h1>
+
+            {course.description && (
+              <p className="mt-3 text-base leading-relaxed text-muted">{course.description}</p>
+            )}
+
+            {/* Structured Course Metadata Grid */}
+            <div className="mt-6 grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-canvas p-4 sm:grid-cols-4">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                  Lead Mentor
+                </p>
+                <p className="mt-1 text-sm font-semibold text-ink">
+                  {course.instructor || "HSTU Research Society"}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-muted">Duration</p>
+                <p className="mt-1 text-sm font-semibold text-ink">
+                  {course.duration || "Self-paced"}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-muted">Level</p>
+                <p className="mt-1 text-sm font-semibold text-ink">
+                  {course.level || "Foundational"}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                  Curriculum
+                </p>
+                <p className="mt-1 text-sm font-semibold text-ink">
+                  {lessonList.length} {lessonList.length === 1 ? "Lesson" : "Lessons"}
+                </p>
+              </div>
+            </div>
+
+            {/* Extended Course Details / Info */}
+            {course.details && (
+              <div className="mt-6 border-t border-slate-100 pt-5">
+                <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-cobalt">
+                  Course Details &amp; Overview
+                </h2>
+                <p className="mt-2.5 whitespace-pre-line text-sm leading-[1.75] text-slate-700">
+                  {course.details}
+                </p>
+              </div>
+            )}
+
+            {/* Progress Bar & Primary CTA */}
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6">
+              <div className="flex items-center gap-3">
+                <div className="h-2 w-40 overflow-hidden rounded-full bg-slate-surface">
+                  <div className="h-full bg-cobalt transition-all" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="font-mono text-xs text-muted">
+                  {completedCount} / {lessonList.length} COMPLETED ({pct}%)
+                </span>
+              </div>
+
+              {nextLesson && (
+                <Link
+                  href={`/courses/${course.slug}/${nextLesson.id}`}
+                  className="rounded-md bg-cobalt px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-cobalt-hover"
+                >
+                  {completedCount > 0 ? "Continue Learning →" : "Start Course →"}
+                </Link>
+              )}
             </div>
           </div>
         </div>
-      </div>
 
-      <div className="mx-auto max-w-5xl space-y-6 px-6 py-10">
-        {sections.map((section) => {
-          const secCompleted = section.items.filter(
-            (item) => progressMap.get(item.id)?.status === "completed"
-          ).length;
+        {/* Syllabus Modules */}
+        <div className="space-y-5">
+          {sections.map((section) => {
+            const secCompleted = section.items.filter(
+              (item) => progressMap.get(item.id)?.status === "completed"
+            ).length;
 
-          return (
-            <div
-              key={section.title}
-              className="overflow-hidden rounded-lg border border-slate-200 bg-white"
-            >
-              <div className="flex items-center justify-between border-b border-slate-200 bg-slate-surface px-5 py-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink">
-                  {section.title}
-                </span>
-                <span className="font-mono text-xs text-emerald-700">
-                  {secCompleted} / {section.items.length}
-                </span>
-              </div>
+            return (
+              <div
+                key={section.title}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
+                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-surface px-5 py-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink">
+                    {section.title}
+                  </span>
+                  <span className="font-mono text-xs text-emerald-700">
+                    {secCompleted} / {section.items.length}
+                  </span>
+                </div>
 
-              <div className="divide-y divide-slate-100">
-                {section.items.map((lesson) => {
-                  const p = progressMap.get(lesson.id);
-                  return (
-                    <Link
-                      key={lesson.id}
-                      href={`/courses/${course.slug}/${lesson.id}`}
-                      className="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-surface/50"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-ink">{lesson.title}</p>
-                        <p className="text-xs capitalize text-muted">{lesson.type}</p>
-                      </div>
-                      <span
-                        className={`shrink-0 font-mono text-xs ${
-                          p?.status === "completed"
-                            ? "font-semibold text-emerald-700"
-                            : p
-                              ? "font-medium text-amber-700"
-                              : "text-slate-400"
-                        }`}
+                <div className="divide-y divide-slate-100">
+                  {section.items.map((lesson) => {
+                    const p = progressMap.get(lesson.id);
+                    return (
+                      <Link
+                        key={lesson.id}
+                        href={`/courses/${course.slug}/${lesson.id}`}
+                        className="flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-slate-surface/50"
                       >
-                        {p?.status === "completed"
-                          ? p.score !== null
-                            ? `${p.score}${p.max_score ? ` / ${p.max_score}` : ""}`
-                            : "✓ Completed"
-                          : p
-                            ? p.status
-                            : "Not started"}
-                      </span>
-                    </Link>
-                  );
-                })}
+                        <div>
+                          <p className="text-sm font-semibold text-ink">{lesson.title}</p>
+                          <p className="text-xs capitalize text-muted">{lesson.type}</p>
+                        </div>
+                        <span
+                          className={`shrink-0 font-mono text-xs ${
+                            p?.status === "completed"
+                              ? "font-semibold text-emerald-700"
+                              : p
+                                ? "font-medium text-amber-700"
+                                : "text-slate-400"
+                          }`}
+                        >
+                          {p?.status === "completed"
+                            ? p.score !== null
+                              ? `${p.score}${p.max_score ? ` / ${p.max_score}` : ""}`
+                              : "✓ Completed"
+                            : p
+                              ? p.status
+                              : "Not started"}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
 
-        {sections.length === 0 && (
-          <p className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-muted">
-            No lessons published in this cohort yet.
-          </p>
-        )}
+          {sections.length === 0 && (
+            <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-muted">
+              No lessons published in this cohort yet.
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -6,6 +6,12 @@ export interface Course {
   slug: string;
   title: string;
   description: string;
+  image_url?: string;
+  instructor?: string;
+  duration?: string;
+  level?: string;
+  category?: string;
+  details?: string;
   published: boolean;
 }
 
@@ -36,6 +42,13 @@ export interface Lesson {
   content: LessonContent;
 }
 
+export interface QuizAnswerItem {
+  question: string;
+  answer: string;
+  score?: number;
+  maxPoints?: number;
+}
+
 export interface ProgressRow {
   id: number;
   user_id: string;
@@ -44,6 +57,8 @@ export interface ProgressRow {
   score: number | null;
   max_score: number | null;
   submit_token: string | null;
+  submission_note?: string | null;
+  answers?: QuizAnswerItem[] | null;
   started_at: string;
   completed_at: string | null;
 }

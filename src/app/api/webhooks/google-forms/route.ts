@@ -20,6 +20,7 @@ export async function POST(request: Request) {
   const score = typeof body.score === "number" ? body.score : Number(body.score ?? 0);
   const maxScore =
     body.maxScore !== undefined && body.maxScore !== null ? Number(body.maxScore) : null;
+  const answers = Array.isArray(body.answers) ? body.answers : null;
 
   const admin = createAdminClient();
 
@@ -52,17 +53,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Quiz lesson matching form not found" }, { status: 404 });
   }
 
-  const { error } = await admin.from("progress").upsert(
-    {
-      user_id: profile.id,
-      lesson_id: matchedLessonId,
-      status: "completed",
-      score,
-      max_score: maxScore,
-      completed_at: new Date().toISOString()
-    },
-    { onConflict: "user_id,lesson_id" }
-  );
+  const payload: Record<string, unknown> = {
+    user_id: profile.id,
+    lesson_id: matchedLessonId,
+    status: "completed",
+    score,
+    max_score: maxScore,
+    completed_at: new Date().toISOString()
+  };
+
+  if (answers) {
+    payload.answers = answers;
+  }
+
+  const { error } = await admin
+    .from("progress")
+    .upsert(payload, { onConflict: "user_id,lesson_id" });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
