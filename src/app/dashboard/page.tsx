@@ -31,36 +31,17 @@ export default async function DashboardPage() {
     );
   }
 
-  // RLS automatically restricts this query to courses the student is invited to.
-  const { data: courses } = await supabase
-    .from("courses")
-    .select("id, slug, title, description")
-    .order("created_at", { ascending: false });
+  // Parallel fetch: courses (with nested lessons) + completed progress in 1 round-trip
+  const [{ data: courses }, { data: progressRows }] = await Promise.all([
+    supabase
+      .from("courses")
+      .select("id, slug, title, description, lessons(id, order_index)")
+      .order("created_at", { ascending: false }),
+    supabase.from("progress").select("lesson_id, status").eq("user_id", user.id).eq("status", "completed")
+  ]);
 
   const courseList = courses ?? [];
-  const courseIds = courseList.map((c) => c.id);
-
-  const { data: lessons } = courseIds.length
-    ? await supabase
-        .from("lessons")
-        .select("id, course_id, order_index")
-        .in("course_id", courseIds)
-        .order("order_index", { ascending: true })
-    : { data: [] };
-
-  const lessonList = lessons ?? [];
-  const lessonIds = lessonList.map((l) => l.id);
-
-  const { data: progressRows } = lessonIds.length
-    ? await supabase
-        .from("progress")
-        .select("lesson_id, status")
-        .in("lesson_id", lessonIds)
-    : { data: [] };
-
-  const completedSet = new Set(
-    (progressRows ?? []).filter((p) => p.status === "completed").map((p) => p.lesson_id)
-  );
+  const completedSet = new Set((progressRows ?? []).map((p) => p.lesson_id));
 
   return (
     <div className="min-h-[80vh] bg-canvas">
@@ -84,12 +65,16 @@ export default async function DashboardPage() {
         ) : (
           <div className="mt-8 space-y-5">
             {courseList.map((course, idx) => {
-              const courseLessons = lessonList.filter((l) => l.course_id === course.id);
-              const total = courseLessons.length;
-              const completed = courseLessons.filter((l) => completedSet.has(l.id)).length;
+              const rawLessons = (
+                (course.lessons as unknown as { id: number; order_index: number }[]) ?? []
+              ).slice();
+              rawLessons.sort((a, b) => a.order_index - b.order_index);
+
+              const total = rawLessons.length;
+              const completed = rawLessons.filter((l) => completedSet.has(l.id)).length;
               const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
               const nextLesson =
-                courseLessons.find((l) => !completedSet.has(l.id)) ?? courseLessons[0];
+                rawLessons.find((l) => !completedSet.has(l.id)) ?? rawLessons[0];
 
               return (
                 <div

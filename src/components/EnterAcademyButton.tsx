@@ -26,10 +26,10 @@ export function EnterAcademyButton({
     try {
       const supabase = createClient();
       const {
-        data: { user }
-      } = await supabase.auth.getUser();
+        data: { session }
+      } = await supabase.auth.getSession();
 
-      if (user) {
+      if (session?.user) {
         router.push("/dashboard");
         return;
       }

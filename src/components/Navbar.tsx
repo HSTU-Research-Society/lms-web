@@ -22,11 +22,12 @@ export function Navbar() {
     const supabase = createClient();
     let mounted = true;
 
+    // Instant local session check (no network round-trip)
     supabase.auth
-      .getUser()
+      .getSession()
       .then(({ data }) => {
         if (!mounted) return;
-        setUser(data.user ? { email: data.user.email } : null);
+        setUser(data.session?.user ? { email: data.session.user.email } : null);
         setAuthLoaded(true);
       })
       .catch(() => {
@@ -63,9 +64,10 @@ export function Navbar() {
     window.location.href = "/";
   }
 
+  // Avoid backdrop-blur over live WebGL canvas to prevent Chromium full-frame compositor readbacks
   const headerClass = isLanding
-    ? "sticky top-0 z-40 border-b border-white/10 bg-void/80 backdrop-blur-md transition-colors duration-300"
-    : "sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-md transition-colors duration-300";
+    ? "sticky top-0 z-40 border-b border-white/10 bg-void/95 transition-colors duration-200"
+    : "sticky top-0 z-40 border-b border-slate-200 bg-white/95 transition-colors duration-200";
 
   const brandClass = isLanding
     ? "text-sm font-semibold tracking-tight text-white"
