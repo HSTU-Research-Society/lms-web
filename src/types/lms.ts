@@ -64,6 +64,15 @@ export interface LessonContent {
   checkInCode?: string;
 }
 
+export interface CodeLabConfig {
+  enabled: boolean;
+  language: "python" | "r";
+  title?: string;
+  instructions?: string;
+  starterCode: string;
+  hiddenTests: string;
+}
+
 export interface Lesson {
   id: number;
   course_id: number;
@@ -74,6 +83,7 @@ export interface Lesson {
   content: LessonContent;
   checkpoints?: LessonCheckpoint[] | null;
   peer_review_config?: PeerReviewConfig | null;
+  code_lab?: CodeLabConfig | null;
 }
 
 export interface QuizAnswerItem {

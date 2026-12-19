@@ -2,11 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { MarkdownKatex } from "./MarkdownKatex";
 import { YouTubeTelemetryPlayer } from "./YouTubeTelemetryPlayer";
 import { MisconceptionCheckpoints } from "./MisconceptionCheckpoints";
 import { StudentNotesDrawer } from "./StudentNotesDrawer";
 import { PeerReviewPanel } from "./PeerReviewPanel";
+
+const CodeLabBlock = dynamic(
+  () => import("./CodeLabBlock").then((m) => m.CodeLabBlock),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="rounded-xl border border-slate-200 bg-canvas p-6 text-xs text-muted">
+        Loading interactive code lab...
+      </div>
+    )
+  }
+);
 import { trackEvent } from "@/lib/ga";
 import { extractYouTubeVideoId, normalizeGoogleFormUrl, normalizeVideoUrl } from "@/lib/embed";
 import type { Lesson, ProgressRow } from "@/types/lms";
@@ -489,6 +502,21 @@ export function LessonPlayer({
           onCompletionUnlocked={(prog) => {
             setProgress(prog);
             setMessage("All required peer reviews completed — assignment marked complete!");
+          }}
+        />
+      )}
+
+      {/* ZERO-BACKEND IN-BROWSER CODE LAB (Python Pyodide / R WebR WASM, lazy-loaded) */}
+      {lesson.code_lab?.enabled && (
+        <CodeLabBlock
+          courseId={lesson.course_id}
+          lessonId={lesson.id}
+          lab={lesson.code_lab}
+          alreadyCompleted={progress?.status === "completed"}
+          onLabPassed={() => {
+            if (progress?.status !== "completed" && checkpointsCleared) {
+              void markComplete();
+            }
           }}
         />
       )}
