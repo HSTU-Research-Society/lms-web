@@ -15,35 +15,23 @@ export default async function LessonPage({
 
   const supabase = await createClient();
 
-  const { data: course } = await supabase
-    .from("courses")
-    .select("id, slug, title")
-    .eq("slug", slug)
-    .single();
+  // Single parallel round-trip: course + nested lessons, and user's progress
+  const [{ data: course }, { data: progressRows }] = await Promise.all([
+    supabase.from("courses").select("id, slug, title, lessons(*)").eq("slug", slug).single(),
+    supabase.from("progress").select("*")
+  ]);
 
   if (!course) notFound();
 
-  const { data: allLessons } = await supabase
-    .from("lessons")
-    .select("*")
-    .eq("course_id", course.id)
-    .order("order_index", { ascending: true });
-
-  const lessons = (allLessons as Lesson[]) ?? [];
+  const lessons = (((course.lessons as unknown as Lesson[]) ?? []).slice()).sort(
+    (a, b) => a.order_index - b.order_index
+  );
   const idx = lessons.findIndex((l) => l.id === numericId);
   if (idx === -1) notFound();
 
   const lesson = lessons[idx];
   const prevLessonId = lessons[idx - 1]?.id ?? null;
   const nextLessonId = lessons[idx + 1]?.id ?? null;
-
-  const { data: progressRows } = await supabase
-    .from("progress")
-    .select("*")
-    .in(
-      "lesson_id",
-      lessons.map((l) => l.id)
-    );
 
   const progressMap = new Map(
     ((progressRows as ProgressRow[]) ?? []).map((p) => [p.lesson_id, p])

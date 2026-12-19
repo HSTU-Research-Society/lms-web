@@ -10,31 +10,33 @@ export default async function CoursePage({
   const { slug } = await params;
   const supabase = await createClient();
 
-  const { data: course } = await supabase
-    .from("courses")
-    .select("id, slug, title, description")
-    .eq("slug", slug)
-    .single();
+  // Single parallel round-trip: course + nested lessons, and user's progress
+  const [{ data: course }, { data: progressRows }] = await Promise.all([
+    supabase
+      .from("courses")
+      .select("id, slug, title, description, lessons(id, section_title, order_index, title, type)")
+      .eq("slug", slug)
+      .single(),
+    supabase.from("progress").select("lesson_id, status, score, max_score")
+  ]);
 
   if (!course) notFound();
 
-  const { data: lessons } = await supabase
-    .from("lessons")
-    .select("id, section_title, order_index, title, type")
-    .eq("course_id", course.id)
-    .order("order_index", { ascending: true });
+  const lessonList = (
+    (course.lessons as unknown as {
+      id: number;
+      section_title: string;
+      order_index: number;
+      title: string;
+      type: string;
+    }[]) ?? []
+  ).slice();
+  lessonList.sort((a, b) => a.order_index - b.order_index);
 
-  const lessonList = lessons ?? [];
-  const lessonIds = lessonList.map((l) => l.id);
-  const { data: progressRows } = lessonIds.length
-    ? await supabase
-        .from("progress")
-        .select("lesson_id, status, score, max_score")
-        .in("lesson_id", lessonIds)
-    : { data: [] };
-
-  const progressMap = new Map((progressRows ?? []).map((p) => [p.lesson_id, p]));
-  const completedCount = (progressRows ?? []).filter((p) => p.status === "completed").length;
+  const lessonIdSet = new Set(lessonList.map((l) => l.id));
+  const courseProgress = (progressRows ?? []).filter((p) => lessonIdSet.has(p.lesson_id));
+  const progressMap = new Map(courseProgress.map((p) => [p.lesson_id, p]));
+  const completedCount = courseProgress.filter((p) => p.status === "completed").length;
   const pct = lessonList.length > 0 ? Math.round((completedCount / lessonList.length) * 100) : 0;
 
   const nextLesson =

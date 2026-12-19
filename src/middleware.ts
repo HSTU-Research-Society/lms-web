@@ -29,7 +29,15 @@ export async function middleware(request: NextRequest) {
       }
     });
 
-    await supabase.auth.getUser();
+    // Fast local cookie check (0ms). Only hit Supabase Auth network when the JWT is near expiry.
+    const {
+      data: { session }
+    } = await supabase.auth.getSession();
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (session && session.expires_at && session.expires_at - nowSec < 60) {
+      await supabase.auth.getUser();
+    }
   } catch {
     // Never crash the page with 500 MIDDLEWARE_INVOCATION_FAILED
   }

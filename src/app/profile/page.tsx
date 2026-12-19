@@ -4,25 +4,25 @@ import { createClient } from "@/lib/supabase/server";
 
 export default async function ProfilePage() {
   const supabase = await createClient();
+  // Local JWT cookie read (0ms); Postgres RLS verifies JWT on both parallel queries below.
   const {
-    data: { user }
-  } = await supabase.auth.getUser();
+    data: { session }
+  } = await supabase.auth.getSession();
+  const user = session?.user ?? null;
 
   if (!user) redirect("/");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("email, full_name, avatar_url")
-    .eq("id", user.id)
-    .single();
-
-  const { data: progress } = await supabase
-    .from("progress")
-    .select(
-      "id, status, score, max_score, started_at, completed_at, lessons(title, type, courses(title, slug))"
-    )
-    .eq("user_id", user.id)
-    .order("started_at", { ascending: false });
+  // Single parallel round-trip instead of 3 sequential requests
+  const [{ data: profile }, { data: progress }] = await Promise.all([
+    supabase.from("profiles").select("email, full_name, avatar_url").eq("id", user.id).single(),
+    supabase
+      .from("progress")
+      .select(
+        "id, status, score, max_score, started_at, completed_at, lessons(title, type, courses(title, slug))"
+      )
+      .eq("user_id", user.id)
+      .order("started_at", { ascending: false })
+  ]);
 
   const rows = progress ?? [];
   const completedCount = rows.filter((r) => r.status === "completed").length;

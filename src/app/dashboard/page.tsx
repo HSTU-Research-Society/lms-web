@@ -4,9 +4,11 @@ import { EnterAcademyButton } from "@/components/EnterAcademyButton";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
+  // Local JWT cookie read (0ms); Postgres RLS cryptographically verifies the JWT on queries below.
   const {
-    data: { user }
-  } = await supabase.auth.getUser();
+    data: { session }
+  } = await supabase.auth.getSession();
+  const user = session?.user ?? null;
 
   if (!user) {
     return (
@@ -31,13 +33,17 @@ export default async function DashboardPage() {
     );
   }
 
-  // Parallel fetch: courses (with nested lessons) + completed progress in 1 round-trip
+  // Single parallel round-trip: courses (with nested lessons) + completed progress
   const [{ data: courses }, { data: progressRows }] = await Promise.all([
     supabase
       .from("courses")
       .select("id, slug, title, description, lessons(id, order_index)")
       .order("created_at", { ascending: false }),
-    supabase.from("progress").select("lesson_id, status").eq("user_id", user.id).eq("status", "completed")
+    supabase
+      .from("progress")
+      .select("lesson_id, status")
+      .eq("user_id", user.id)
+      .eq("status", "completed")
   ]);
 
   const courseList = courses ?? [];
