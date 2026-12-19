@@ -1,31 +1,45 @@
-export function normalizeVideoUrl(raw: string): string {
+export function extractYouTubeVideoId(raw: string): string | null {
   const input = raw.trim();
-  if (!input) return "";
+  if (!input) return null;
 
   try {
     const url = new URL(input);
     const host = url.hostname.replace(/^www\./, "");
-    let videoId: string | null = null;
 
     if (host === "youtu.be") {
-      videoId = url.pathname.slice(1).split("/")[0] || null;
-    } else if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+      return url.pathname.slice(1).split("/")[0] || null;
+    }
+
+    if (
+      host === "youtube.com" ||
+      host === "m.youtube.com" ||
+      host === "youtube-nocookie.com"
+    ) {
       if (url.pathname === "/watch") {
-        videoId = url.searchParams.get("v");
-      } else if (
+        return url.searchParams.get("v");
+      }
+      if (
         url.pathname.startsWith("/embed/") ||
         url.pathname.startsWith("/shorts/") ||
         url.pathname.startsWith("/live/")
       ) {
-        videoId = url.pathname.split("/")[2] || null;
+        return url.pathname.split("/")[2] || null;
       }
     }
-
-    if (videoId) {
-      return `https://www.youtube-nocookie.com/embed/${videoId}`;
-    }
   } catch {
-    // Return as-is
+    return null;
+  }
+
+  return null;
+}
+
+export function normalizeVideoUrl(raw: string): string {
+  const input = raw.trim();
+  if (!input) return "";
+
+  const videoId = extractYouTubeVideoId(input);
+  if (videoId) {
+    return `https://www.youtube-nocookie.com/embed/${videoId}`;
   }
 
   return input;

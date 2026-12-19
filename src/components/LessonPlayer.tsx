@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MarkdownKatex } from "./MarkdownKatex";
+import { YouTubeTelemetryPlayer } from "./YouTubeTelemetryPlayer";
 import { trackEvent } from "@/lib/ga";
-import { normalizeGoogleFormUrl, normalizeVideoUrl } from "@/lib/embed";
+import { extractYouTubeVideoId, normalizeGoogleFormUrl, normalizeVideoUrl } from "@/lib/embed";
 import type { Lesson, ProgressRow } from "@/types/lms";
 
 interface LessonPlayerProps {
@@ -124,6 +125,9 @@ export function LessonPlayer({
     }
   }
 
+  const ytVideoId = lesson.content.videoUrl
+    ? extractYouTubeVideoId(lesson.content.videoUrl)
+    : null;
   const embedVideoUrl = lesson.content.videoUrl ? normalizeVideoUrl(lesson.content.videoUrl) : "";
   const embedFormUrl = lesson.content.formUrl
     ? normalizeGoogleFormUrl(lesson.content.formUrl).formUrl
@@ -157,7 +161,13 @@ export function LessonPlayer({
       {/* VIDEO */}
       {lesson.type === "video" && (
         <div className="space-y-6">
-          {embedVideoUrl && (
+          {ytVideoId ? (
+            <YouTubeTelemetryPlayer
+              videoId={ytVideoId}
+              courseId={lesson.course_id}
+              lessonId={lesson.id}
+            />
+          ) : embedVideoUrl ? (
             <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-void">
               <iframe
                 src={embedVideoUrl}
@@ -166,7 +176,7 @@ export function LessonPlayer({
                 allowFullScreen
               />
             </div>
-          )}
+          ) : null}
           {lesson.content.notes && (
             <div className="rounded-lg border border-slate-200 bg-canvas p-6">
               <MarkdownKatex content={lesson.content.notes} />
