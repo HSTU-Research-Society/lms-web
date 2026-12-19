@@ -115,16 +115,24 @@ export function ProfileTranscript({ groups }: { groups: CourseTranscriptGroup[] 
             {/* Expanded Per-Course Breakdown */}
             {isOpen && (
               <div className="border-t border-slate-200 bg-canvas/50">
-                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-2.5 text-xs">
                   <span className="font-mono uppercase tracking-wider text-muted">
                     Assessments &amp; Activity ({group.items.length})
                   </span>
-                  <Link
-                    href={`/courses/${group.slug}`}
-                    className="font-semibold text-cobalt hover:underline"
-                  >
-                    Open Course →
-                  </Link>
+                  <div className="flex items-center gap-4">
+                    <Link
+                      href={`/courses/${group.slug}/study-guide`}
+                      className="font-mono text-xs font-medium text-ink hover:text-cobalt hover:underline"
+                    >
+                      Export Study Guide
+                    </Link>
+                    <Link
+                      href={`/courses/${group.slug}`}
+                      className="font-semibold text-cobalt hover:underline"
+                    >
+                      Open Course →
+                    </Link>
+                  </div>
                 </div>
 
                 {group.items.length === 0 ? (

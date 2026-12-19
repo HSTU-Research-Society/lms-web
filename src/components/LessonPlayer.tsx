@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MarkdownKatex } from "./MarkdownKatex";
 import { YouTubeTelemetryPlayer } from "./YouTubeTelemetryPlayer";
+import { MisconceptionCheckpoints } from "./MisconceptionCheckpoints";
+import { StudentNotesDrawer } from "./StudentNotesDrawer";
+import { PeerReviewPanel } from "./PeerReviewPanel";
 import { trackEvent } from "@/lib/ga";
 import { extractYouTubeVideoId, normalizeGoogleFormUrl, normalizeVideoUrl } from "@/lib/embed";
 import type { Lesson, ProgressRow } from "@/types/lms";
@@ -34,6 +37,11 @@ export function LessonPlayer({
   const [telegramLink, setTelegramLink] = useState<string | null>(null);
   const [driveUrl, setDriveUrl] = useState("");
   const [checkInCode, setCheckInCode] = useState("");
+  const [peerRefreshKey, setPeerRefreshKey] = useState(0);
+  const checkpointsList = lesson.checkpoints ?? [];
+  const [checkpointsCleared, setCheckpointsCleared] = useState(
+    checkpointsList.length === 0 || initialProgress?.status === "completed"
+  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -118,6 +126,7 @@ export function LessonPlayer({
       if (!res.ok) throw new Error(data.error || "Could not submit link");
       setProgress(data.progress);
       setDriveUrl("");
+      setPeerRefreshKey((k) => k + 1);
       setMessage("Link forwarded to the admin group.");
       trackEvent("assignment_drive_submit", {
         course_id: lesson.course_id,
@@ -216,19 +225,26 @@ export function LessonPlayer({
           </p>
           <h1 className="phi-h2 mt-2 font-semibold text-ink">{lesson.title}</h1>
         </div>
-        {progress && (
-          <span
-            className={`rounded-full px-3.5 py-1 font-mono text-xs font-medium capitalize ${
-              progress.status === "completed"
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-slate-surface text-ink"
-            }`}
-          >
-            {progress.status}
-            {progress.score !== null &&
-              ` (${progress.score}${progress.max_score ? `/${progress.max_score}` : ""})`}
-          </span>
-        )}
+        <div className="flex items-center gap-2.5">
+          <StudentNotesDrawer
+            courseSlug={courseSlug}
+            lessonId={lesson.id}
+            lessonTitle={lesson.title}
+          />
+          {progress && (
+            <span
+              className={`rounded-full px-3.5 py-1 font-mono text-xs font-medium capitalize ${
+                progress.status === "completed"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-slate-surface text-ink"
+              }`}
+            >
+              {progress.status}
+              {progress.score !== null &&
+                ` (${progress.score}${progress.max_score ? `/${progress.max_score}` : ""})`}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* VIDEO */}
@@ -465,6 +481,27 @@ export function LessonPlayer({
         </div>
       )}
 
+      {/* STRUCTURED PEER REVIEW (Open edX ORA-Style for Assignments) */}
+      {lesson.type === "assignment" && lesson.peer_review_config?.enabled && (
+        <PeerReviewPanel
+          lessonId={lesson.id}
+          refreshKey={peerRefreshKey}
+          onCompletionUnlocked={(prog) => {
+            setProgress(prog);
+            setMessage("All required peer reviews completed — assignment marked complete!");
+          }}
+        />
+      )}
+
+      {/* MISCONCEPTION-DRIVEN CHECKPOINTS (Oppia-Style) */}
+      {checkpointsList.length > 0 && (
+        <MisconceptionCheckpoints
+          checkpoints={checkpointsList}
+          alreadyCompleted={progress?.status === "completed"}
+          onAllMastered={() => setCheckpointsCleared(true)}
+        />
+      )}
+
       {message && (
         <p className="rounded-md border border-slate-200 bg-slate-surface px-4 py-2.5 text-sm text-ink">
           {message}
@@ -491,10 +528,11 @@ export function LessonPlayer({
             progress?.status !== "completed" && (
               <button
                 onClick={() => markComplete()}
-                disabled={busy}
-                className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white transition hover:bg-cobalt-hover disabled:opacity-50"
+                disabled={busy || !checkpointsCleared}
+                title={!checkpointsCleared ? "Master all concept checkpoints above first" : undefined}
+                className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white transition hover:bg-cobalt-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Mark Complete
+                {!checkpointsCleared ? "Complete Checkpoints to Unlock" : "Mark Complete"}
               </button>
             )}
 

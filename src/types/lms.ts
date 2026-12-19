@@ -23,6 +23,32 @@ export interface QuizQuestion {
   correctIndex: number;
 }
 
+export interface CheckpointOption {
+  text: string;
+  isCorrect: boolean;
+  misconception?: string;
+  hint?: string;
+}
+
+export interface LessonCheckpoint {
+  id: string;
+  prompt: string;
+  options: CheckpointOption[];
+}
+
+export interface PeerReviewCriterion {
+  id: string;
+  criterion: string;
+  description: string;
+  maxScore: number;
+}
+
+export interface PeerReviewConfig {
+  enabled: boolean;
+  requiredReviews: number;
+  rubric: PeerReviewCriterion[];
+}
+
 export interface LessonContent {
   videoUrl?: string;
   notes?: string;
@@ -46,6 +72,8 @@ export interface Lesson {
   title: string;
   type: LessonType;
   content: LessonContent;
+  checkpoints?: LessonCheckpoint[] | null;
+  peer_review_config?: PeerReviewConfig | null;
 }
 
 export interface QuizAnswerItem {

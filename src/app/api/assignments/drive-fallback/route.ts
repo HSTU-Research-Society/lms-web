@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 
   const { data: lesson } = await supabase
     .from("lessons")
-    .select("id, title, courses(title)")
+    .select("id, course_id, title, peer_review_config, courses(title)")
     .eq("id", Number(lessonId))
     .single();
 
@@ -71,6 +71,20 @@ export async function POST(request: Request) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: adminGroupId, text })
     });
+  }
+
+  const prConfig = lesson.peer_review_config as {
+    enabled?: boolean;
+    requiredReviews?: number;
+  } | null;
+  if (prConfig?.enabled) {
+    const { assignPeerReviewsForStudent } = await import("@/lib/peer-reviews");
+    await assignPeerReviewsForStudent(
+      lesson.id,
+      lesson.course_id,
+      user.id,
+      Math.max(1, Number(prConfig.requiredReviews) || 2)
+    );
   }
 
   return NextResponse.json({ progress });
