@@ -1,10 +1,36 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import {
+  ProfileTranscript,
+  type CourseTranscriptGroup,
+  type CourseTranscriptLesson
+} from "@/components/ProfileTranscript";
+
+interface EnrolledCourseRow {
+  id: number;
+  slug: string;
+  title: string;
+  category?: string | null;
+  lessons: { id: number; order_index: number }[] | null;
+}
+
+interface ProgressRow {
+  id: number;
+  lesson_id: number;
+  status: string;
+  score: number | null;
+  max_score: number | null;
+  started_at: string;
+  lessons: {
+    id: number;
+    course_id: number;
+    title: string;
+    type: string;
+  } | null;
+}
 
 export default async function ProfilePage() {
   const supabase = await createClient();
-  // Local JWT cookie read (0ms); Postgres RLS verifies JWT on both parallel queries below.
   const {
     data: { session }
   } = await supabase.auth.getSession();
@@ -12,21 +38,77 @@ export default async function ProfilePage() {
 
   if (!user) redirect("/");
 
-  // Single parallel round-trip instead of 3 sequential requests
-  const [{ data: profile }, { data: progress }] = await Promise.all([
+  // Single parallel round-trip: profile + enrolled courses + user progress
+  const [{ data: profile }, { data: courses }, { data: progress }] = await Promise.all([
     supabase.from("profiles").select("email, full_name, avatar_url").eq("id", user.id).single(),
     supabase
+      .from("courses")
+      .select("id, slug, title, category, lessons(id, order_index)")
+      .order("created_at", { ascending: false }),
+    supabase
       .from("progress")
-      .select(
-        "id, status, score, max_score, started_at, completed_at, lessons(title, type, courses(title, slug))"
-      )
+      .select("id, lesson_id, status, score, max_score, started_at, lessons(id, course_id, title, type)")
       .eq("user_id", user.id)
       .order("started_at", { ascending: false })
   ]);
 
-  const rows = progress ?? [];
-  const completedCount = rows.filter((r) => r.status === "completed").length;
-  const latestScored = rows.find((r) => r.score !== null);
+  const courseList = (courses as unknown as EnrolledCourseRow[]) ?? [];
+  const progressList = (progress as unknown as ProgressRow[]) ?? [];
+
+  const totalCompleted = progressList.filter((r) => r.status === "completed").length;
+  const allScored = progressList.filter(
+    (r) => r.score !== null && r.max_score !== null && r.max_score > 0
+  );
+  const overallAvgPct =
+    allScored.length > 0
+      ? Math.round(
+          allScored.reduce((sum, r) => sum + (Number(r.score) / Number(r.max_score)) * 100, 0) /
+            allScored.length
+        )
+      : null;
+
+  // Group progress cleanly by course (no flat transaction-history clutter)
+  const groups: CourseTranscriptGroup[] = courseList.map((course) => {
+    const courseLessons = course.lessons ?? [];
+    const totalLessons = courseLessons.length;
+    const courseProgress = progressList.filter((p) => p.lessons?.course_id === course.id);
+    const completedLessons = courseProgress.filter((p) => p.status === "completed").length;
+    const pct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+
+    const scored = courseProgress.filter(
+      (p) => p.score !== null && p.max_score !== null && p.max_score > 0
+    );
+    const avgScorePct =
+      scored.length > 0
+        ? Math.round(
+            scored.reduce((sum, r) => sum + (Number(r.score) / Number(r.max_score)) * 100, 0) /
+              scored.length
+          )
+        : null;
+
+    const items: CourseTranscriptLesson[] = courseProgress.map((p) => ({
+      id: p.id,
+      lessonId: p.lesson_id,
+      title: p.lessons?.title ?? "Lesson",
+      type: p.lessons?.type ?? "lesson",
+      status: p.status,
+      score: p.score,
+      maxScore: p.max_score
+    }));
+
+    return {
+      courseId: course.id,
+      slug: course.slug,
+      title: course.title,
+      category: course.category ?? null,
+      totalLessons,
+      completedLessons,
+      pct,
+      scoredCount: scored.length,
+      avgScorePct,
+      items
+    };
+  });
 
   const initials = (profile?.full_name || user.email || "HR")
     .split(" ")
@@ -37,8 +119,9 @@ export default async function ProfilePage() {
 
   return (
     <div className="min-h-[80vh] bg-canvas">
-      <div className="mx-auto max-w-4xl px-6 py-14">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-6 rounded-lg border border-slate-200 bg-white p-6">
+      <div className="mx-auto max-w-4xl space-y-8 px-6 py-14">
+        {/* Scholar Header Card */}
+        <div className="flex flex-wrap items-center justify-between gap-6 rounded-xl border border-slate-200 bg-white p-6">
           <div className="flex items-center gap-4">
             {profile?.avatar_url ? (
               <img
@@ -61,80 +144,24 @@ export default async function ProfilePage() {
 
           <div className="flex gap-8 text-center">
             <div>
-              <p className="font-mono text-xl font-semibold text-ink">{completedCount}</p>
+              <p className="font-mono text-xl font-semibold text-ink">{courseList.length}</p>
+              <p className="text-xs text-muted">Courses</p>
+            </div>
+            <div>
+              <p className="font-mono text-xl font-semibold text-ink">{totalCompleted}</p>
               <p className="text-xs text-muted">Completed</p>
             </div>
             <div>
               <p className="font-mono text-xl font-semibold text-cobalt">
-                {latestScored
-                  ? `${latestScored.score}${latestScored.max_score ? `/${latestScored.max_score}` : ""}`
-                  : "—"}
+                {overallAvgPct !== null ? `${overallAvgPct}%` : "—"}
               </p>
-              <p className="text-xs text-muted">Latest Quiz</p>
+              <p className="text-xs text-muted">Quiz Avg</p>
             </div>
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-            <h2 className="text-sm font-semibold text-ink">Progress &amp; Assessments</h2>
-            <Link href="/dashboard" className="font-mono text-xs text-cobalt hover:underline">
-              ← My Learning
-            </Link>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-surface text-xs uppercase text-muted">
-                <tr>
-                  <th className="px-5 py-3">Course</th>
-                  <th className="px-5 py-3">Item</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3">Score</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((row) => {
-                  const lesson = row.lessons as unknown as {
-                    title: string;
-                    type: string;
-                    courses: { title: string; slug: string } | null;
-                  } | null;
-                  return (
-                    <tr key={row.id}>
-                      <td className="px-5 py-3.5 text-muted">
-                        {lesson?.courses?.title ?? "—"}
-                      </td>
-                      <td className="px-5 py-3.5 font-medium text-ink">
-                        {lesson?.title ?? "—"}
-                      </td>
-                      <td
-                        className={`px-5 py-3.5 text-xs font-semibold capitalize ${
-                          row.status === "completed"
-                            ? "text-emerald-700"
-                            : "text-amber-700"
-                        }`}
-                      >
-                        {row.status}
-                      </td>
-                      <td className="px-5 py-3.5 font-mono text-xs font-semibold text-ink">
-                        {row.score !== null
-                          ? `${row.score}${row.max_score ? ` / ${row.max_score}` : ""}`
-                          : "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {rows.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="px-5 py-8 text-center text-muted">
-                      No activity yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        {/* Clean Course-Grouped Expandable Transcript */}
+        <ProfileTranscript groups={groups} />
       </div>
     </div>
   );
