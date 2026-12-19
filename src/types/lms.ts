@@ -1,4 +1,4 @@
-export type LessonType = "video" | "reading" | "quiz" | "assignment" | "interactive";
+export type LessonType = "video" | "reading" | "quiz" | "assignment" | "interactive" | "live";
 export type ProgressStatus = "participated" | "submitted" | "completed";
 
 export interface Course {
@@ -12,6 +12,8 @@ export interface Course {
   level?: string;
   category?: string;
   details?: string;
+  enforce_order?: boolean;
+  prerequisite_course_id?: number | null;
   published: boolean;
 }
 
@@ -30,6 +32,10 @@ export interface LessonContent {
   questions?: QuizQuestion[];
   instructions?: string;
   iframeUrl?: string;
+  startTime?: string;
+  durationMinutes?: number;
+  meetUrl?: string;
+  checkInCode?: string;
 }
 
 export interface Lesson {

@@ -17,6 +17,7 @@ export interface DashboardCourseItem {
   completedLessons: number;
   pct: number;
   nextLessonId: number | null;
+  prerequisiteTitle?: string | null;
 }
 
 export function DashboardCatalog({ courses }: { courses: DashboardCourseItem[] }) {
@@ -159,17 +160,32 @@ export function DashboardCatalog({ courses }: { courses: DashboardCourseItem[] }
                   />
                 </div>
 
+                {course.prerequisiteTitle && (
+                  <p className="mt-3 rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+                    🔒 Requires: {course.prerequisiteTitle}
+                  </p>
+                )}
+
                 <div className="mt-4 flex items-center gap-2.5">
-                  <Link
-                    href={
-                      course.nextLessonId
-                        ? `/courses/${course.slug}/${course.nextLessonId}`
-                        : `/courses/${course.slug}`
-                    }
-                    className="flex-1 rounded-md bg-cobalt px-4 py-2 text-center text-xs font-semibold text-white transition hover:bg-cobalt-hover"
-                  >
-                    {course.completedLessons > 0 ? "Resume" : "Start Cohort"}
-                  </Link>
+                  {course.prerequisiteTitle ? (
+                    <Link
+                      href={`/courses/${course.slug}`}
+                      className="flex-1 rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+                    >
+                      View Prerequisite
+                    </Link>
+                  ) : (
+                    <Link
+                      href={
+                        course.nextLessonId
+                          ? `/courses/${course.slug}/${course.nextLessonId}`
+                          : `/courses/${course.slug}`
+                      }
+                      className="flex-1 rounded-md bg-cobalt px-4 py-2 text-center text-xs font-semibold text-white transition hover:bg-cobalt-hover"
+                    >
+                      {course.completedLessons > 0 ? "Resume" : "Start Cohort"}
+                    </Link>
+                  )}
                   <Link
                     href={`/courses/${course.slug}`}
                     className="rounded-md border border-slate-200 px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-slate-surface"

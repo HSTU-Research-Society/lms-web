@@ -125,5 +125,59 @@ export async function POST(
     });
   }
 
+  if (action === "check_in") {
+    const submittedCode = String(body.code ?? "").trim().toLowerCase();
+    if (!submittedCode) {
+      return NextResponse.json({ error: "Please enter the attendance check-in code." }, { status: 400 });
+    }
+
+    const { data: lesson, error: lessonErr } = await supabase
+      .from("lessons")
+      .select("id, type, content")
+      .eq("id", lessonId)
+      .maybeSingle();
+
+    if (lessonErr || !lesson || lesson.type !== "live") {
+      return NextResponse.json({ error: "Live seminar lesson not found." }, { status: 404 });
+    }
+
+    const expectedCode = String((lesson.content as { checkInCode?: string } | null)?.checkInCode ?? "")
+      .trim()
+      .toLowerCase();
+
+    if (!expectedCode) {
+      return NextResponse.json({ error: "No check-in code configured for this session." }, { status: 400 });
+    }
+
+    if (submittedCode !== expectedCode) {
+      return NextResponse.json(
+        { error: "Invalid attendance code. Check with your seminar host and try again." },
+        { status: 403 }
+      );
+    }
+
+    const { data, error } = await supabase
+      .from("progress")
+      .upsert(
+        {
+          user_id: user.id,
+          lesson_id: lessonId,
+          status: "completed",
+          completed_at: new Date().toISOString(),
+          submission_note: "Live seminar attendance verified"
+        },
+        { onConflict: "user_id,lesson_id" }
+      )
+      .select("*")
+      .single();
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+    const { maybeIssueCertificateForLesson } = await import("@/lib/certificates");
+    const certificate = await maybeIssueCertificateForLesson(user.id, lessonId);
+
+    return NextResponse.json({ progress: data, certificate });
+  }
+
   return NextResponse.json({ error: "Unknown action" }, { status: 400 });
 }

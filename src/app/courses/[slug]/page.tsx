@@ -13,6 +13,8 @@ interface CourseWithLessons {
   level?: string | null;
   category?: string | null;
   details?: string | null;
+  enforce_order?: boolean;
+  prerequisite_course_id?: number | null;
   lessons:
     | {
         id: number;
@@ -32,17 +34,43 @@ export default async function CoursePage({
   const { slug } = await params;
   const supabase = await createClient();
 
-  const [{ data: rawCourse }, { data: progressRows }] = await Promise.all([
+  const [{ data: rawCourse }, { data: progressRows }, { data: certRows }] = await Promise.all([
     supabase
       .from("courses")
       .select("*, lessons(id, section_title, order_index, title, type)")
       .eq("slug", slug)
       .single(),
-    supabase.from("progress").select("lesson_id, status, score, max_score")
+    supabase.from("progress").select("lesson_id, status, score, max_score"),
+    supabase.from("certificates").select("course_id")
   ]);
 
   if (!rawCourse) notFound();
   const course = rawCourse as unknown as CourseWithLessons;
+
+  // Check optional prerequisite course completion
+  let prerequisiteBlocked: { title: string; slug: string } | null = null;
+  if (course.prerequisite_course_id) {
+    const hasCert = (certRows ?? []).some((c) => c.course_id === course.prerequisite_course_id);
+    if (!hasCert) {
+      const { data: prereq } = await supabase
+        .from("courses")
+        .select("id, slug, title, lessons(id)")
+        .eq("id", course.prerequisite_course_id)
+        .maybeSingle();
+
+      if (prereq) {
+        const prereqLessons = (prereq.lessons as unknown as { id: number }[]) ?? [];
+        const completedSet = new Set(
+          (progressRows ?? []).filter((p) => p.status === "completed").map((p) => p.lesson_id)
+        );
+        const allPrereqDone =
+          prereqLessons.length > 0 && prereqLessons.every((l) => completedSet.has(l.id));
+        if (!allPrereqDone) {
+          prerequisiteBlocked = { title: prereq.title, slug: prereq.slug };
+        }
+      }
+    }
+  }
 
   const lessonList = (course.lessons ?? []).slice();
   lessonList.sort((a, b) => a.order_index - b.order_index);
@@ -53,8 +81,24 @@ export default async function CoursePage({
   const completedCount = courseProgress.filter((p) => p.status === "completed").length;
   const pct = lessonList.length > 0 ? Math.round((completedCount / lessonList.length) * 100) : 0;
 
+  // Determine which lessons are unlocked under enforce_order
+  const unlockedIds = new Set<number>();
+  for (let i = 0; i < lessonList.length; i++) {
+    const lesson = lessonList[i];
+    if (!course.enforce_order || i === 0) {
+      unlockedIds.add(lesson.id);
+    } else {
+      const prev = lessonList[i - 1];
+      if (progressMap.get(prev.id)?.status === "completed") {
+        unlockedIds.add(lesson.id);
+      }
+    }
+  }
+
   const nextLesson =
-    lessonList.find((l) => progressMap.get(l.id)?.status !== "completed") ?? lessonList[0];
+    lessonList.find(
+      (l) => unlockedIds.has(l.id) && progressMap.get(l.id)?.status !== "completed"
+    ) ?? lessonList[0];
 
   const sections: { title: string; items: typeof lessonList }[] = [];
   for (const lesson of lessonList) {
@@ -87,24 +131,48 @@ export default async function CoursePage({
           </div>
         )}
 
+        {/* Prerequisite Gate Banner */}
+        {prerequisiteBlocked && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-wider text-amber-800">
+                🔒 Prerequisite Course Required
+              </p>
+              <p className="mt-1">
+                Complete <strong>{prerequisiteBlocked.title}</strong> to unlock lessons in this
+                cohort.
+              </p>
+            </div>
+            <Link
+              href={`/courses/${prerequisiteBlocked.slug}`}
+              className="rounded-md bg-amber-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-800"
+            >
+              Go to Prerequisite →
+            </Link>
+          </div>
+        )}
+
         {/* Google Forms–style Top Info & Metadata Card */}
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="h-2 w-full bg-cobalt" />
           <div className="p-6 sm:p-8">
-            {(course.category || course.level) && (
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                {course.category && (
-                  <span className="rounded bg-slate-surface px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-cobalt">
-                    {course.category}
-                  </span>
-                )}
-                {course.level && (
-                  <span className="rounded border border-slate-200 px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
-                    {course.level}
-                  </span>
-                )}
-              </div>
-            )}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              {course.category && (
+                <span className="rounded bg-slate-surface px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-cobalt">
+                  {course.category}
+                </span>
+              )}
+              {course.level && (
+                <span className="rounded border border-slate-200 px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
+                  {course.level}
+                </span>
+              )}
+              {course.enforce_order && (
+                <span className="rounded border border-cobalt/30 bg-cobalt/5 px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-cobalt">
+                  Sequential Order
+                </span>
+              )}
+            </div>
 
             <h1 className="phi-h2 font-semibold text-ink">{course.title}</h1>
 
@@ -167,7 +235,7 @@ export default async function CoursePage({
                 </span>
               </div>
 
-              {nextLesson && (
+              {!prerequisiteBlocked && nextLesson && (
                 <Link
                   href={`/courses/${course.slug}/${nextLesson.id}`}
                   className="rounded-md bg-cobalt px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-cobalt-hover"
@@ -203,6 +271,26 @@ export default async function CoursePage({
                 <div className="divide-y divide-slate-100">
                   {section.items.map((lesson) => {
                     const p = progressMap.get(lesson.id);
+                    const locked = Boolean(prerequisiteBlocked) || !unlockedIds.has(lesson.id);
+                    const typeLabel = lesson.type === "live" ? "Live Seminar" : lesson.type;
+
+                    if (locked) {
+                      return (
+                        <div
+                          key={lesson.id}
+                          className="flex items-center justify-between gap-4 bg-slate-50/60 px-5 py-4 opacity-70"
+                        >
+                          <div>
+                            <p className="text-sm font-medium text-slate-500">{lesson.title}</p>
+                            <p className="text-xs capitalize text-slate-400">{typeLabel}</p>
+                          </div>
+                          <span className="shrink-0 font-mono text-xs text-slate-400">
+                            🔒 Locked
+                          </span>
+                        </div>
+                      );
+                    }
+
                     return (
                       <Link
                         key={lesson.id}
@@ -211,7 +299,7 @@ export default async function CoursePage({
                       >
                         <div>
                           <p className="text-sm font-semibold text-ink">{lesson.title}</p>
-                          <p className="text-xs capitalize text-muted">{lesson.type}</p>
+                          <p className="text-xs capitalize text-muted">{typeLabel}</p>
                         </div>
                         <span
                           className={`shrink-0 font-mono text-xs ${

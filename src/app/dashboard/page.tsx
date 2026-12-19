@@ -13,6 +13,7 @@ interface DashboardCourse {
   duration?: string | null;
   level?: string | null;
   category?: string | null;
+  prerequisite_course_id?: number | null;
   lessons: { id: number; order_index: number }[] | null;
 }
 
@@ -46,7 +47,7 @@ export default async function DashboardPage() {
     );
   }
 
-  const [{ data: courses }, { data: progressRows }] = await Promise.all([
+  const [{ data: courses }, { data: progressRows }, { data: certRows }] = await Promise.all([
     supabase
       .from("courses")
       .select("*, lessons(id, order_index)")
@@ -55,11 +56,20 @@ export default async function DashboardPage() {
       .from("progress")
       .select("lesson_id, status")
       .eq("user_id", user.id)
-      .eq("status", "completed")
+      .eq("status", "completed"),
+    supabase.from("certificates").select("course_id").eq("user_id", user.id)
   ]);
 
   const courseList = (courses as unknown as DashboardCourse[]) ?? [];
   const completedSet = new Set((progressRows ?? []).map((p) => p.lesson_id));
+  const certCourseSet = new Set((certRows ?? []).map((c) => c.course_id));
+  const courseById = new Map(courseList.map((c) => [c.id, c]));
+
+  const isCourseCompleted = (c: DashboardCourse) => {
+    if (certCourseSet.has(c.id)) return true;
+    const ls = c.lessons ?? [];
+    return ls.length > 0 && ls.every((l) => completedSet.has(l.id));
+  };
 
   const catalogItems: DashboardCourseItem[] = courseList.map((course) => {
     const rawLessons = (course.lessons ?? []).slice();
@@ -69,6 +79,14 @@ export default async function DashboardPage() {
     const completed = rawLessons.filter((l) => completedSet.has(l.id)).length;
     const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
     const nextLesson = rawLessons.find((l) => !completedSet.has(l.id)) ?? rawLessons[0];
+
+    let prerequisiteTitle: string | null = null;
+    if (course.prerequisite_course_id && !certCourseSet.has(course.prerequisite_course_id)) {
+      const prereq = courseById.get(course.prerequisite_course_id);
+      if (prereq && !isCourseCompleted(prereq)) {
+        prerequisiteTitle = prereq.title;
+      }
+    }
 
     return {
       id: course.id,
@@ -83,7 +101,8 @@ export default async function DashboardPage() {
       totalLessons: total,
       completedLessons: completed,
       pct,
-      nextLessonId: nextLesson?.id ?? null
+      nextLessonId: nextLesson?.id ?? null,
+      prerequisiteTitle
     };
   });
 
