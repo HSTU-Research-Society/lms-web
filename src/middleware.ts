@@ -51,6 +51,7 @@ export const config = {
     "/dashboard/:path*",
     "/courses/:path*",
     "/profile/:path*",
+    "/certificates/:path*",
     "/auth/:path*",
     "/api/lessons/:path*",
     "/api/assignments/:path*"

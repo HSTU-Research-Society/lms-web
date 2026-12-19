@@ -109,8 +109,14 @@ export function Navbar() {
               <Link href="/dashboard" className={linkClass}>
                 My Learning
               </Link>
-              <Link href="/profile" className={`hidden sm:inline ${linkClass}`}>
+              <Link href="/certificates" className={`hidden sm:inline ${linkClass}`}>
+                Certificates
+              </Link>
+              <Link href="/profile" className={`hidden md:inline ${linkClass}`}>
                 Profile
+              </Link>
+              <Link href="/support" className={`hidden md:inline ${linkClass}`}>
+                Support
               </Link>
               <button
                 onClick={signOut}
@@ -124,12 +130,20 @@ export function Navbar() {
               </button>
             </>
           ) : (
-            <button
-              onClick={signInWithGoogle}
-              className="rounded-md bg-cobalt px-4 py-2 text-xs font-semibold tracking-wide text-white transition hover:bg-cobalt-hover"
-            >
-              Sign in with Google
-            </button>
+            <>
+              <Link href="/verify" className={`hidden sm:inline ${linkClass}`}>
+                Verify
+              </Link>
+              <Link href="/support" className={`hidden sm:inline ${linkClass}`}>
+                Support
+              </Link>
+              <button
+                onClick={signInWithGoogle}
+                className="rounded-md bg-cobalt px-4 py-2 text-xs font-semibold tracking-wide text-white transition hover:bg-cobalt-hover"
+              >
+                Sign in with Google
+              </button>
+            </>
           )}
         </nav>
       </div>

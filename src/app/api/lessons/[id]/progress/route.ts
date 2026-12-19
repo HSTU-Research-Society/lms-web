@@ -68,7 +68,11 @@ export async function POST(
       .single();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ progress: data });
+
+    const { maybeIssueCertificateForLesson } = await import("@/lib/certificates");
+    const certificate = await maybeIssueCertificateForLesson(user.id, lessonId);
+
+    return NextResponse.json({ progress: data, certificate });
   }
 
   if (action === "init_assignment") {
