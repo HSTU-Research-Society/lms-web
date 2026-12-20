@@ -18,6 +18,11 @@ export function Navbar() {
 
   const communityUrl = process.env.NEXT_PUBLIC_TELEGRAM_COMMUNITY_URL;
 
+  // Homepage uses the dedicated full-bleed EditorialHero with its own top lockup
+  if (isLanding) {
+    return null;
+  }
+
   useEffect(() => {
     const supabase = createClient();
     let mounted = true;
