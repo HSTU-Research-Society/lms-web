@@ -2,15 +2,15 @@
 @import "katex/dist/katex.min.css";
 
 @theme {
-  --color-canvas: #fafbfd;
-  --color-void: #070b14;
-  --color-slate-surface: #f1f4f9;
-  --color-void-surface: #101829;
-  --color-ink: #0f172a;
-  --color-muted: #526075;
-  --color-cobalt: #0056d2;
-  --color-cobalt-hover: #00419e;
-  --color-warp-gold: #d4a853;
+  --color-canvas: #f2f1ea;
+  --color-void: #141614;
+  --color-slate-surface: #eceae2;
+  --color-void-surface: #1d211e;
+  --color-ink: #141614;
+  --color-muted: #5a5e58;
+  --color-cobalt: #156936;
+  --color-cobalt-hover: #0f4f28;
+  --color-warp-gold: #b88b32;
 
   --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   --font-serif: var(--font-instrument), Georgia, serif;
@@ -22,8 +22,8 @@ html {
 }
 
 body {
-  background-color: #fafbfd;
-  color: #0f172a;
+  background-color: #f2f1ea;
+  color: #141614;
   font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   line-height: 1.618;
 }
