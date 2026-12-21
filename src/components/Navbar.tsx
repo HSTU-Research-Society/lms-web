@@ -18,12 +18,8 @@ export function Navbar() {
 
   const communityUrl = process.env.NEXT_PUBLIC_TELEGRAM_COMMUNITY_URL;
 
-  // Homepage uses the dedicated full-bleed EditorialHero with its own top lockup
-  if (isLanding) {
-    return null;
-  }
-
   useEffect(() => {
+    if (isLanding) return;
     const supabase = createClient();
     let mounted = true;
 
@@ -51,7 +47,12 @@ export function Navbar() {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [isLanding]);
+
+  // Homepage uses the dedicated full-bleed EditorialHero with its own top lockup
+  if (isLanding) {
+    return null;
+  }
 
   async function signInWithGoogle() {
     trackEvent("login_click", { location: "navbar" });
