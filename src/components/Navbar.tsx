@@ -164,7 +164,7 @@ export function Navbar() {
     const trimmed = query.trim();
     setDropdownOpen(false);
     if (!trimmed) return;
-    router.push(`/dashboard?q=${encodeURIComponent(trimmed)}`);
+    router.push(`/courses?q=${encodeURIComponent(trimmed)}`);
   }
 
   const linkClass = "font-medium text-[#5A5E58] transition hover:text-[#156936]";
@@ -298,8 +298,8 @@ export function Navbar() {
 
           {authLoaded && user ? (
             <>
-              <Link href="/dashboard" className={linkClass}>
-                My Learning
+              <Link href="/courses" className={linkClass}>
+                Courses
               </Link>
               <Link href="/certificates" className={`hidden sm:inline ${linkClass}`}>
                 Certificates

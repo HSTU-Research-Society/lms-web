@@ -30,7 +30,6 @@ export function DashboardCatalog({
   initialQuery?: string;
 }) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [scope, setScope] = useState<"all" | "enrolled">("all");
   const [localQuery, setLocalQuery] = useState<string>(initialQuery);
 
   useEffect(() => {
@@ -45,20 +44,9 @@ export function DashboardCatalog({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [courses]);
 
-  const inProgressCourses = useMemo(
-    () =>
-      courses
-        .filter((c) => c.isEnrolled && !c.isCompleted && !c.prerequisiteTitle && c.completedLessons > 0)
-        .slice(0, 2),
-    [courses]
-  );
-
-  const enrolledCount = useMemo(() => courses.filter((c) => c.isEnrolled).length, [courses]);
-
   const filtered = useMemo(() => {
     const q = localQuery.trim().toLowerCase();
     return courses.filter((c) => {
-      if (scope === "enrolled" && !c.isEnrolled) return false;
       if (selectedCategory !== "all" && (c.category ?? "").trim() !== selectedCategory) return false;
       if (q) {
         const hay = [c.title, c.description, c.category, c.instructor, c.level]
@@ -69,101 +57,46 @@ export function DashboardCatalog({
       }
       return true;
     });
-  }, [courses, scope, selectedCategory, localQuery]);
+  }, [courses, selectedCategory, localQuery]);
 
   return (
-    <div className="mt-8 space-y-8">
-      {/* Coursera-Style "Continue Learning" Resume Strip */}
-      {inProgressCourses.length > 0 && !localQuery.trim() && (
-        <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5A5E58]">
-              Continue Learning
-            </h2>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {inProgressCourses.map((course) => (
-              <div
-                key={course.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-[#DCDAD0] bg-[#FCFBF7] p-4 shadow-xs transition hover:border-[#156936]/50 sm:flex-row sm:items-center"
+    <div className="space-y-6">
+      {/* Category Track Pills + Active Search Badge */}
+      {(categories.length > 0 || localQuery.trim().length > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {categories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory("all")}
+                className={
+                  selectedCategory === "all"
+                    ? "rounded-full bg-[#156936] px-3.5 py-1.5 font-mono text-[11px] font-medium text-white transition"
+                    : "rounded-full border border-[#DCDAD0] bg-[#FCFBF7] px-3.5 py-1.5 font-mono text-[11px] text-[#5A5E58] transition hover:border-[#156936]/50 hover:text-[#141614]"
+                }
               >
-                <div className="flex items-center gap-4 min-w-0">
-                  <div className="h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-[#E2E0D6] bg-[#141614]">
-                    {course.image_url ? (
-                      <img
-                        src={course.image_url}
-                        alt={course.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#141614] to-[#156936] font-mono text-[10px] text-white/85">
-                        HSTURS
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    {course.category && (
-                      <span className="font-mono text-[10px] uppercase tracking-wider text-[#156936]">
-                        {course.category}
-                      </span>
-                    )}
-                    <h3 className="truncate text-base font-bold text-[#141614]">{course.title}</h3>
-                    <div className="mt-1.5 flex items-center gap-2.5">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#E5E3D9]">
-                        <div
-                          className="h-full rounded-full bg-[#156936]"
-                          style={{ width: `${course.pct}%` }}
-                        />
-                      </div>
-                      <span className="font-mono text-[11px] font-semibold text-[#156936]">
-                        {course.pct}%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <Link
-                  href={
-                    course.nextLessonId
-                      ? `/courses/${course.slug}/${course.nextLessonId}`
-                      : `/courses/${course.slug}`
-                  }
-                  className="shrink-0 rounded-full bg-[#141614] px-5 py-2.5 text-center text-xs font-semibold text-[#F7F7F2] transition hover:bg-[#156936]"
-                >
-                  Resume →
-                </Link>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Filter Bar: Scope Tabs + Category Track Pills + Active Search Badge */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCDAD0] pb-4">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setScope("all")}
-              className={
-                scope === "all"
-                  ? "rounded-full bg-[#141614] px-4 py-1.5 text-xs font-semibold text-[#F7F7F2] transition"
-                  : "rounded-full border border-[#D4D2C7] bg-[#FCFBF7] px-4 py-1.5 text-xs font-medium text-[#5A5E58] transition hover:border-[#141614] hover:text-[#141614]"
-              }
-            >
-              All Published ({courses.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("enrolled")}
-              className={
-                scope === "enrolled"
-                  ? "rounded-full bg-[#156936] px-4 py-1.5 text-xs font-semibold text-white transition"
-                  : "rounded-full border border-[#D4D2C7] bg-[#FCFBF7] px-4 py-1.5 text-xs font-medium text-[#5A5E58] transition hover:border-[#156936] hover:text-[#156936]"
-              }
-            >
-              My Enrolled ({enrolledCount})
-            </button>
-          </div>
+                All Tracks
+              </button>
+              {categories.map((cat) => {
+                const count = courses.filter((c) => (c.category ?? "").trim() === cat).length;
+                const active = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={
+                      active
+                        ? "rounded-full bg-[#156936] px-3.5 py-1.5 font-mono text-[11px] font-medium text-white transition"
+                        : "rounded-full border border-[#DCDAD0] bg-[#FCFBF7] px-3.5 py-1.5 font-mono text-[11px] text-[#5A5E58] transition hover:border-[#156936]/50 hover:text-[#141614]"
+                    }
+                  >
+                    {cat} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {localQuery.trim() && (
             <div className="flex items-center gap-2 rounded-full border border-[#156936]/30 bg-[#E5F0E8] px-3.5 py-1 font-mono text-[11px] text-[#0F4F28]">
@@ -179,50 +112,15 @@ export function DashboardCatalog({
             </div>
           )}
         </div>
+      )}
 
-        {categories.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("all")}
-              className={
-                selectedCategory === "all"
-                  ? "rounded-full bg-[#156936] px-3.5 py-1.5 font-mono text-[11px] font-medium text-white transition"
-                  : "rounded-full border border-[#DCDAD0] bg-[#FCFBF7] px-3.5 py-1.5 font-mono text-[11px] text-[#5A5E58] transition hover:border-[#156936]/50 hover:text-[#141614]"
-              }
-            >
-              All Tracks
-            </button>
-            {categories.map((cat) => {
-              const count = courses.filter((c) => (c.category ?? "").trim() === cat).length;
-              const active = selectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={
-                    active
-                      ? "rounded-full bg-[#156936] px-3.5 py-1.5 font-mono text-[11px] font-medium text-white transition"
-                      : "rounded-full border border-[#DCDAD0] bg-[#FCFBF7] px-3.5 py-1.5 font-mono text-[11px] text-[#5A5E58] transition hover:border-[#156936]/50 hover:text-[#141614]"
-                  }
-                >
-                  {cat} ({count})
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Coursera-Style Published Courses Grid */}
+      {/* Published Courses Grid */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-[#DCDAD0] bg-[#FCFBF7] p-10 text-center text-sm text-[#5A5E58]">
           No courses match your current filter.{" "}
           <button
             type="button"
             onClick={() => {
-              setScope("all");
               setSelectedCategory("all");
               setLocalQuery("");
             }}
