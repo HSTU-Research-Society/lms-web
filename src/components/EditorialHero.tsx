@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { EnterAcademyButton } from "@/components/EnterAcademyButton";
 
@@ -45,6 +45,41 @@ const PAPERS: Record<ResearchPaper["key"], ResearchPaper> = {
 
 export function EditorialHero() {
   const [activePaper, setActivePaper] = useState<ResearchPaper | null>(null);
+  const stageSlotRef = useRef<HTMLDivElement | null>(null);
+  const [fanScale, setFanScale] = useState<number | null>(null);
+  const [isCompact, setIsCompact] = useState(false);
+
+  // Dynamically fit the 3-paper fan into the exact remaining viewport space (zero scrollbar on any ratio)
+  useEffect(() => {
+    const slot = stageSlotRef.current;
+    if (!slot) return;
+
+    const updateScale = () => {
+      const w = slot.clientWidth;
+      const h = slot.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      const compact = w < 640;
+      setIsCompact(compact);
+
+      // Design bounding box of the 3-paper fan:
+      // Desktop spread: ~860px wide x 450px tall
+      // Mobile compact spread: ~600px wide x 445px tall (larger, bolder papers on portrait phones)
+      const baseW = compact ? 590 : 860;
+      const baseH = compact ? 445 : 455;
+      const nextScale = Math.min(w / baseW, h / baseH, 1.18);
+      setFanScale(Math.max(0.32, Number(nextScale.toFixed(4))));
+    };
+
+    updateScale();
+    const ro = new ResizeObserver(updateScale);
+    ro.observe(slot);
+    window.addEventListener("resize", updateScale);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateScale);
+    };
+  }, []);
 
   useEffect(() => {
     if (!activePaper) return;
@@ -56,9 +91,9 @@ export function EditorialHero() {
   }, [activePaper]);
 
   return (
-    <div className="editorial-hero-canvas relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[#F2F1EA] text-[#141614] selection:bg-[#156936] selection:text-white">
+    <div className="editorial-hero-canvas relative flex h-[100dvh] w-full flex-col justify-between overflow-hidden bg-[#F2F1EA] text-[#141614] selection:bg-[#156936] selection:text-white">
       {/* Full-bleed static topographic contour backdrop */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         <svg
           className="h-full w-full object-cover"
           viewBox="0 0 1440 900"
@@ -149,8 +184,8 @@ export function EditorialHero() {
       </div>
 
       {/* Minimalist Corner Metadata Bar */}
-      <div className="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-5 pt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[#5A5E58] sm:px-8 sm:pt-5">
-        <div className="flex items-center gap-2.5">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl shrink-0 items-center justify-between px-4 pt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[#5A5E58] sm:px-8 sm:pt-4 sm:text-[11px]">
+        <div className="flex items-center gap-2">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#156936]" />
           <span>HSTU Research Society</span>
           <span className="hidden text-[#B3B1A6] sm:inline">/</span>
@@ -161,19 +196,19 @@ export function EditorialHero() {
         </div>
       </div>
 
-      {/* Main Editorial Hero Stage */}
-      <section className="relative z-10 flex flex-1 flex-col items-center justify-between px-4 pb-6 pt-3 sm:pt-5">
-        {/* 1. Top Brand Lockup */}
-        <div className="editorial-animate-in flex flex-col items-center text-center">
-          <div className="mb-2 sm:mb-3">
+      {/* Main Single-Viewport Hero Stage */}
+      <section className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between px-3 pb-4 pt-2 sm:px-6 sm:pb-6 sm:pt-3">
+        {/* 1. Top Brand Lockup — fluidly scaled to viewport height & width */}
+        <div className="editorial-animate-in flex shrink-0 flex-col items-center text-center">
+          <div className="mb-1.5 sm:mb-2">
             <img
               src="/hsturs-logo.svg"
               alt="HSTURS — Progress Through Research"
-              className="h-20 w-auto select-none object-contain drop-shadow-[0_4px_12px_rgba(20,22,20,0.06)] sm:h-24 md:h-28"
+              className="h-[clamp(3.6rem,11dvh,6.75rem)] w-auto select-none object-contain drop-shadow-[0_4px_12px_rgba(20,22,20,0.06)]"
             />
           </div>
 
-          <h1 className="text-3xl font-extrabold leading-[1.04] tracking-[-0.035em] text-[#141614] sm:text-5xl md:text-[3.35rem]">
+          <h1 className="text-[clamp(1.65rem,4.6vw,3.3rem)] font-extrabold leading-[1.04] tracking-[-0.035em] text-[#141614]">
             HSTURS{" "}
             <span className="font-serif text-[1.08em] font-normal italic tracking-[-0.01em] text-[#156936]">
               Learning
@@ -181,22 +216,30 @@ export function EditorialHero() {
             Academy
           </h1>
 
-          <div className="mt-2.5 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.18em] text-[#666A63]">
-            <span className="h-px w-6 bg-[#C9C7BC]" />
+          <div className="mt-1.5 flex items-center gap-2.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#666A63] sm:mt-2 sm:gap-3 sm:text-[11px]">
+            <span className="h-px w-4 bg-[#C9C7BC] sm:w-6" />
             <span>Research · Methodology · Publication</span>
-            <span className="h-px w-6 bg-[#C9C7BC]" />
+            <span className="h-px w-4 bg-[#C9C7BC] sm:w-6" />
           </div>
         </div>
 
         {/* 2. Middle-to-Bottom Centerpiece: 3 Research Papers Spread Like a Maple Leaf */}
         <div
-          className="relative mt-5 flex w-full flex-col items-center sm:mt-7"
+          ref={stageSlotRef}
+          className="relative mt-2 flex min-h-0 w-full flex-1 items-center justify-center sm:items-end"
           aria-label="Featured Research Monographs"
         >
-          <div className="editorial-papers-stage">
+          <div
+            className={`editorial-papers-stage ${isCompact ? "editorial-papers-compact" : ""}`}
+            style={
+              fanScale !== null
+                ? ({ "--fan-scale": fanScale } as React.CSSProperties)
+                : undefined
+            }
+          >
             {/* LEFT PAPER (-18deg) */}
             <article
-              className="editorial-research-paper editorial-paper-left flex flex-col justify-between p-5 sm:p-6"
+              className="editorial-research-paper editorial-paper-left flex flex-col justify-between p-6"
               role="button"
               tabIndex={0}
               onClick={() => setActivePaper(PAPERS.left)}
@@ -214,7 +257,7 @@ export function EditorialHero() {
                   <span className="font-semibold text-[#156936]">PAPER 01</span>
                 </div>
 
-                <h2 className="mb-1.5 font-serif text-[17px] leading-[1.15] text-[#141614] sm:text-[19px]">
+                <h2 className="mb-1.5 font-serif text-[19px] leading-[1.15] text-[#141614]">
                   Sparse Attention &amp; Low-Resource Crop Disease Detection via Edge Vision
                   Transformers
                 </h2>
@@ -289,7 +332,7 @@ export function EditorialHero() {
 
             {/* RIGHT PAPER (+18deg) */}
             <article
-              className="editorial-research-paper editorial-paper-right flex flex-col justify-between p-5 sm:p-6"
+              className="editorial-research-paper editorial-paper-right flex flex-col justify-between p-6"
               role="button"
               tabIndex={0}
               onClick={() => setActivePaper(PAPERS.right)}
@@ -307,7 +350,7 @@ export function EditorialHero() {
                   <span className="font-semibold text-[#156936]">PAPER 03</span>
                 </div>
 
-                <h2 className="mb-1.5 font-serif text-[17px] leading-[1.15] text-[#141614] sm:text-[19px]">
+                <h2 className="mb-1.5 font-serif text-[19px] leading-[1.15] text-[#141614]">
                   Hydrological Modeling &amp; Arsenic Transport Kinetics in the Teesta River Basin
                 </h2>
                 <p className="mb-3 font-mono text-[8.5px] text-[#6A6E67]">
@@ -386,7 +429,7 @@ export function EditorialHero() {
 
             {/* CENTER PAPER (0deg, Front & Tallest) */}
             <article
-              className="editorial-research-paper editorial-paper-center flex flex-col justify-between p-5 sm:p-7"
+              className="editorial-research-paper editorial-paper-center flex flex-col justify-between p-7"
               role="button"
               tabIndex={0}
               onClick={() => setActivePaper(PAPERS.center)}
@@ -409,7 +452,7 @@ export function EditorialHero() {
                   </span>
                 </div>
 
-                <h2 className="mb-1.5 font-serif text-[20px] leading-[1.12] text-[#141614] sm:text-[23px]">
+                <h2 className="mb-1.5 font-serif text-[23px] leading-[1.12] text-[#141614]">
                   Reproducible Experimental Design &amp; Causal Inference in Undergraduate Research
                 </h2>
                 <p className="mb-3.5 font-mono text-[9px] text-[#666A63]">
@@ -497,35 +540,35 @@ export function EditorialHero() {
               </div>
             </article>
           </div>
+        </div>
 
-          {/* 3. Bottom Center: Exactly Two Buttons ("Enter Academy" & "Verify") */}
-          <div className="editorial-bottom-fade relative z-30 -mt-12 flex w-full flex-col items-center pb-2 pt-12 sm:-mt-14">
-            <div className="flex flex-wrap items-center justify-center gap-3.5 sm:gap-4">
-              <EnterAcademyButton
-                label="Enter Academy →"
-                location="hero_primary"
-                className="btn-editorial-primary inline-flex cursor-pointer items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-semibold tracking-[-0.01em] disabled:opacity-60 sm:px-9 sm:py-4 sm:text-[15px]"
-              />
+        {/* 3. Bottom Center: Exactly Two Buttons ("Enter Academy" & "Verify") */}
+        <div className="editorial-bottom-fade relative z-30 -mt-5 flex w-full shrink-0 flex-col items-center pt-5 sm:-mt-8 sm:pt-8">
+          <div className="flex items-center justify-center gap-3 sm:gap-4">
+            <EnterAcademyButton
+              label="Enter Academy →"
+              location="hero_primary"
+              className="btn-editorial-primary inline-flex cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold tracking-[-0.01em] disabled:opacity-60 sm:px-9 sm:py-3.5 sm:text-[15px]"
+            />
 
-              <Link
-                href="/verify"
-                className="btn-editorial-secondary inline-flex items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-semibold tracking-[-0.01em] sm:px-9 sm:py-4 sm:text-[15px]"
+            <Link
+              href="/verify"
+              className="btn-editorial-secondary inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold tracking-[-0.01em] sm:px-9 sm:py-3.5 sm:text-[15px]"
+            >
+              <svg
+                className="h-4 w-4 text-[#156936]"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <svg
-                  className="h-4 w-4 text-[#156936]"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M10 2.5l6 2.5v4.8c0 3.7-2.5 6.8-6 7.7-3.5-.9-6-4-6-7.7V5l6-2.5z" />
-                  <path d="M7.5 10.2l1.7 1.7 3.5-3.6" />
-                </svg>
-                <span>Verify</span>
-              </Link>
-            </div>
+                <path d="M10 2.5l6 2.5v4.8c0 3.7-2.5 6.8-6 7.7-3.5-.9-6-4-6-7.7V5l6-2.5z" />
+                <path d="M7.5 10.2l1.7 1.7 3.5-3.6" />
+              </svg>
+              <span>Verify</span>
+            </Link>
           </div>
         </div>
       </section>
