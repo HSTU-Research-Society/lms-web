@@ -52,21 +52,6 @@ export default async function CoursesPage({
   return (
     <div className="editorial-hero-canvas min-h-[82vh] bg-[#F2F1EA]">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-[#DCDAD0] pb-4">
-          <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#156936]">
-              HSTURS Learning Academy
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-[-0.025em] text-[#141614] sm:text-3xl">
-              Published{" "}
-              <span className="font-serif font-normal italic text-[#156936]">Courses</span>
-            </h1>
-          </div>
-          <span className="font-mono text-xs text-[#5A5E58]">
-            {catalogItems.length} {catalogItems.length === 1 ? "course" : "courses"} available
-          </span>
-        </div>
-
         {catalogItems.length === 0 ? (
           <div className="rounded-2xl border border-[#DCDAD0] bg-[#FCFBF7] p-8 text-sm text-[#5A5E58]">
             No published courses are available yet.

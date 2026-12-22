@@ -159,12 +159,12 @@ export default async function CoursePage({
             <div className="mb-3 flex flex-wrap items-center gap-2">
               {course.category && (
                 <span className="rounded bg-slate-surface px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-cobalt">
-                  {course.category}
+                  {/^foundation(al)?$/i.test(course.category.trim()) ? "Beginner" : course.category}
                 </span>
               )}
               {course.level && (
                 <span className="rounded border border-slate-200 px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
-                  {course.level}
+                  {/^foundation(al)?$/i.test(course.level.trim()) ? "Beginner" : course.level}
                 </span>
               )}
               {course.enforce_order && (
@@ -199,7 +199,9 @@ export default async function CoursePage({
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-wider text-muted">Level</p>
                 <p className="mt-1 text-sm font-semibold text-ink">
-                  {course.level || "Foundational"}
+                  {!course.level || /^foundation(al)?$/i.test(course.level.trim())
+                    ? "Beginner"
+                    : course.level}
                 </p>
               </div>
               <div>
