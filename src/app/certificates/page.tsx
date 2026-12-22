@@ -8,7 +8,7 @@ interface CourseRow {
   slug: string;
   title: string;
   category?: string | null;
-  lessons: { id: number }[] | null;
+  lessons: { id: number; type: string }[] | null;
 }
 
 interface CertRow {
@@ -34,7 +34,7 @@ export default async function CertificatesPage() {
   const [{ data: rawCourses }, { data: progressRows }] = await Promise.all([
     supabase
       .from("courses")
-      .select("id, slug, title, category, lessons(id)")
+      .select("id, slug, title, category, lessons(id, type)")
       .order("created_at", { ascending: false }),
     supabase
       .from("progress")
@@ -46,10 +46,10 @@ export default async function CertificatesPage() {
   const courses = (rawCourses as unknown as CourseRow[]) ?? [];
   const completedSet = new Set((progressRows ?? []).map((p) => p.lesson_id));
 
-  // Automatically grant certificates for any 100%-completed courses
+  // Automatically grant certificates for any 100%-completed courses (interactive lessons excluded)
   const fullyCompletedIds = courses
     .filter((c) => {
-      const ids = (c.lessons ?? []).map((l) => l.id);
+      const ids = (c.lessons ?? []).filter((l) => l.type !== "interactive").map((l) => l.id);
       return ids.length > 0 && ids.every((id) => completedSet.has(id));
     })
     .map((c) => c.id);
@@ -183,8 +183,9 @@ export default async function CertificatesPage() {
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {inProgressCourses.map((course) => {
-                const total = course.lessons?.length ?? 0;
-                const done = (course.lessons ?? []).filter((l) => completedSet.has(l.id)).length;
+                const requiredLessons = (course.lessons ?? []).filter((l) => l.type !== "interactive");
+                const total = requiredLessons.length;
+                const done = requiredLessons.filter((l) => completedSet.has(l.id)).length;
                 const pct = total > 0 ? Math.round((done / total) * 100) : 0;
                 const remaining = Math.max(0, total - done);
 

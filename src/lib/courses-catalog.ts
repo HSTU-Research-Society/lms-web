@@ -15,7 +15,7 @@ interface RawCourse {
   category?: string | null;
   published?: boolean;
   prerequisite_course_id?: number | null;
-  lessons: { id: number; order_index: number }[] | null;
+  lessons: { id: number; order_index: number; type: string }[] | null;
 }
 
 export async function getPublishedCatalog(
@@ -27,7 +27,7 @@ export async function getPublishedCatalog(
     await Promise.all([
       supabase
         .from("courses")
-        .select("*, lessons(id, order_index)")
+        .select("*, lessons(id, order_index, type)")
         .eq("published", true)
         .order("created_at", { ascending: false }),
       supabase.from("enrollments").select("course_id"),
@@ -47,19 +47,21 @@ export async function getPublishedCatalog(
 
   const isCourseCompleted = (c: RawCourse) => {
     if (certCourseSet.has(c.id)) return true;
-    const ls = c.lessons ?? [];
-    return ls.length > 0 && ls.every((l) => completedSet.has(l.id));
+    const req = (c.lessons ?? []).filter((l) => l.type !== "interactive");
+    return req.length > 0 && req.every((l) => completedSet.has(l.id));
   };
 
   return courseList.map((course) => {
     const rawLessons = (course.lessons ?? []).slice();
     rawLessons.sort((a, b) => a.order_index - b.order_index);
+    const requiredLessons = rawLessons.filter((l) => l.type !== "interactive");
 
-    const total = rawLessons.length;
-    const completed = rawLessons.filter((l) => completedSet.has(l.id)).length;
+    const total = requiredLessons.length;
+    const completed = requiredLessons.filter((l) => completedSet.has(l.id)).length;
     const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-    const nextLesson = rawLessons.find((l) => !completedSet.has(l.id)) ?? rawLessons[0];
-    const isEnrolled = enrolledSet.has(course.id) || total > 0;
+    const nextLesson =
+      requiredLessons.find((l) => !completedSet.has(l.id)) ?? rawLessons[0];
+    const isEnrolled = enrolledSet.has(course.id) || rawLessons.length > 0;
 
     let prerequisiteTitle: string | null = null;
     if (

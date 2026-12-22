@@ -38,12 +38,14 @@ export default async function LessonPage({
     if (!hasCert) {
       const { data: prereq } = await supabase
         .from("courses")
-        .select("id, slug, title, lessons(id)")
+        .select("id, slug, title, lessons(id, type)")
         .eq("id", course.prerequisite_course_id)
         .maybeSingle();
 
       if (prereq) {
-        const prereqLessons = (prereq.lessons as unknown as { id: number }[]) ?? [];
+        const prereqLessons = ((prereq.lessons as unknown as { id: number; type: string }[]) ?? []).filter(
+          (l) => l.type !== "interactive"
+        );
         const allPrereqDone =
           prereqLessons.length > 0 &&
           prereqLessons.every((l) => progressMap.get(l.id)?.status === "completed");
@@ -65,7 +67,10 @@ export default async function LessonPage({
   for (let i = 0; i < lessons.length; i++) {
     if (!enforceOrder || i === 0) {
       unlockedIds.add(lessons[i].id);
-    } else if (progressMap.get(lessons[i - 1].id)?.status === "completed") {
+    } else if (
+      lessons[i - 1].type === "interactive" ||
+      progressMap.get(lessons[i - 1].id)?.status === "completed"
+    ) {
       unlockedIds.add(lessons[i].id);
     }
   }

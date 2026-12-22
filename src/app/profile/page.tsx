@@ -11,7 +11,7 @@ interface EnrolledCourseRow {
   slug: string;
   title: string;
   category?: string | null;
-  lessons: { id: number; order_index: number }[] | null;
+  lessons: { id: number; order_index: number; type: string }[] | null;
 }
 
 interface ProgressRow {
@@ -43,7 +43,7 @@ export default async function ProfilePage() {
     supabase.from("profiles").select("email, full_name, avatar_url").eq("id", user.id).single(),
     supabase
       .from("courses")
-      .select("id, slug, title, category, lessons(id, order_index)")
+      .select("id, slug, title, category, lessons(id, order_index, type)")
       .order("created_at", { ascending: false }),
     supabase
       .from("progress")
@@ -69,10 +69,12 @@ export default async function ProfilePage() {
 
   // Group progress cleanly by course (no flat transaction-history clutter)
   const groups: CourseTranscriptGroup[] = courseList.map((course) => {
-    const courseLessons = course.lessons ?? [];
-    const totalLessons = courseLessons.length;
+    const requiredLessons = (course.lessons ?? []).filter((l) => l.type !== "interactive");
+    const totalLessons = requiredLessons.length;
     const courseProgress = progressList.filter((p) => p.lessons?.course_id === course.id);
-    const completedLessons = courseProgress.filter((p) => p.status === "completed").length;
+    const completedLessons = courseProgress.filter(
+      (p) => p.status === "completed" && p.lessons?.type !== "interactive"
+    ).length;
     const pct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
     const scored = courseProgress.filter(

@@ -27,22 +27,25 @@ export async function maybeIssueCertificate(userId: string, courseId: number) {
 
     const [{ data: course }, { data: lessons }, { data: profile }] = await Promise.all([
       admin.from("courses").select("id, title, instructor").eq("id", courseId).single(),
-      admin.from("lessons").select("id").eq("course_id", courseId),
+      admin.from("lessons").select("id, type").eq("course_id", courseId),
       admin.from("profiles").select("full_name, email").eq("id", userId).single()
     ]);
 
-    const lessonIds = (lessons ?? []).map((l) => l.id);
-    if (!course || lessonIds.length === 0) return null;
+    // Interactive lessons are optional learning practice and never block certificates
+    const requiredLessonIds = (lessons ?? [])
+      .filter((l) => l.type !== "interactive")
+      .map((l) => l.id);
+    if (!course || requiredLessonIds.length === 0) return null;
 
     const { data: completedRows } = await admin
       .from("progress")
       .select("lesson_id")
       .eq("user_id", userId)
       .eq("status", "completed")
-      .in("lesson_id", lessonIds);
+      .in("lesson_id", requiredLessonIds);
 
     const completedUnique = new Set((completedRows ?? []).map((r) => r.lesson_id));
-    if (completedUnique.size < lessonIds.length) return null;
+    if (completedUnique.size < requiredLessonIds.length) return null;
 
     const studentName =
       (profile?.full_name && profile.full_name.trim()) ||

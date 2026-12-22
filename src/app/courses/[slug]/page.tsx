@@ -56,12 +56,14 @@ export default async function CoursePage({
     if (!hasCert) {
       const { data: prereq } = await supabase
         .from("courses")
-        .select("id, slug, title, lessons(id)")
+        .select("id, slug, title, lessons(id, type)")
         .eq("id", course.prerequisite_course_id)
         .maybeSingle();
 
       if (prereq) {
-        const prereqLessons = (prereq.lessons as unknown as { id: number }[]) ?? [];
+        const prereqLessons = ((prereq.lessons as unknown as { id: number; type: string }[]) ?? []).filter(
+          (l) => l.type !== "interactive"
+        );
         const completedSet = new Set(
           (progressRows ?? []).filter((p) => p.status === "completed").map((p) => p.lesson_id)
         );
@@ -78,12 +80,17 @@ export default async function CoursePage({
   lessonList.sort((a, b) => a.order_index - b.order_index);
 
   const lessonIdSet = new Set(lessonList.map((l) => l.id));
+  const requiredLessons = lessonList.filter((l) => l.type !== "interactive");
+  const requiredIdSet = new Set(requiredLessons.map((l) => l.id));
   const courseProgress = (progressRows ?? []).filter((p) => lessonIdSet.has(p.lesson_id));
   const progressMap = new Map(courseProgress.map((p) => [p.lesson_id, p]));
-  const completedCount = courseProgress.filter((p) => p.status === "completed").length;
-  const pct = lessonList.length > 0 ? Math.round((completedCount / lessonList.length) * 100) : 0;
+  const completedCount = courseProgress.filter(
+    (p) => p.status === "completed" && requiredIdSet.has(p.lesson_id)
+  ).length;
+  const pct =
+    requiredLessons.length > 0 ? Math.round((completedCount / requiredLessons.length) * 100) : 0;
 
-  // Determine which lessons are unlocked under enforce_order
+  // Determine which lessons are unlocked under enforce_order (interactive lessons never block)
   const unlockedIds = new Set<number>();
   for (let i = 0; i < lessonList.length; i++) {
     const lesson = lessonList[i];
@@ -91,7 +98,10 @@ export default async function CoursePage({
       unlockedIds.add(lesson.id);
     } else {
       const prev = lessonList[i - 1];
-      if (progressMap.get(prev.id)?.status === "completed") {
+      if (
+        prev.type === "interactive" ||
+        progressMap.get(prev.id)?.status === "completed"
+      ) {
         unlockedIds.add(lesson.id);
       }
     }
