@@ -27,6 +27,7 @@ export function Navbar() {
 
   const [user, setUser] = useState<NavUser | null>(null);
   const [authLoaded, setAuthLoaded] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Live database search state
   const [query, setQuery] = useState("");
@@ -37,12 +38,16 @@ export function Navbar() {
 
   const communityUrl = process.env.NEXT_PUBLIC_TELEGRAM_COMMUNITY_URL;
 
+  // Close mobile drawer when route changes
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
   useEffect(() => {
     if (isLanding) return;
     const supabase = createClient();
     let mounted = true;
 
-    // Instant local session check (no network round-trip)
     supabase.auth
       .getSession()
       .then(({ data }) => {
@@ -119,7 +124,7 @@ export function Navbar() {
     };
   }, [query, isLanding]);
 
-  // Close dropdown on outside click or Escape
+  // Close dropdown & mobile menu on outside click or Escape
   useEffect(() => {
     if (isLanding) return;
     function handleClickOutside(e: MouseEvent) {
@@ -128,7 +133,10 @@ export function Navbar() {
       }
     }
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setDropdownOpen(false);
+      if (e.key === "Escape") {
+        setDropdownOpen(false);
+        setMobileMenuOpen(false);
+      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
@@ -168,6 +176,12 @@ export function Navbar() {
   }
 
   const linkClass = "font-medium text-[#5A5E58] transition hover:text-[#156936]";
+  const mobileItemClass = (href: string) =>
+    `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+      pathname === href || (href !== "/" && pathname.startsWith(href))
+        ? "bg-[#E5F0E8] text-[#0F4F28]"
+        : "text-[#141614] hover:bg-[#F2F1EA]"
+    }`;
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#DCDAD0] bg-[#FCFBF7]/95 backdrop-blur-sm transition-colors duration-200">
@@ -282,15 +296,15 @@ export function Navbar() {
           )}
         </div>
 
-        {/* Navigation Links (Manifesto removed; rest preserved) */}
-        <nav className="flex shrink-0 items-center gap-4 text-sm sm:gap-5">
+        {/* Desktop Navigation Links */}
+        <nav className="hidden shrink-0 items-center gap-5 text-sm md:flex">
           {communityUrl && (
             <a
               href={communityUrl}
               target="_blank"
               rel="noreferrer"
               onClick={() => trackEvent("community_click")}
-              className={`hidden md:inline ${linkClass}`}
+              className={linkClass}
             >
               Community
             </a>
@@ -301,13 +315,13 @@ export function Navbar() {
               <Link href="/courses" className={linkClass}>
                 Courses
               </Link>
-              <Link href="/certificates" className={`hidden sm:inline ${linkClass}`}>
+              <Link href="/certificates" className={linkClass}>
                 Certificates
               </Link>
-              <Link href="/profile" className={`hidden md:inline ${linkClass}`}>
+              <Link href="/profile" className={linkClass}>
                 Profile
               </Link>
-              <Link href="/support" className={`hidden md:inline ${linkClass}`}>
+              <Link href="/support" className={linkClass}>
                 Support
               </Link>
               <button
@@ -319,10 +333,10 @@ export function Navbar() {
             </>
           ) : (
             <>
-              <Link href="/verify" className={`hidden sm:inline ${linkClass}`}>
+              <Link href="/verify" className={linkClass}>
                 Verify
               </Link>
-              <Link href="/support" className={`hidden sm:inline ${linkClass}`}>
+              <Link href="/support" className={linkClass}>
                 Support
               </Link>
               <button
@@ -334,7 +348,108 @@ export function Navbar() {
             </>
           )}
         </nav>
+
+        {/* Mobile Hamburger Button (Right of Navbar) */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={mobileMenuOpen}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#D4D2C7] bg-[#F2F1EA]/80 text-[#141614] transition hover:border-[#156936] hover:text-[#156936] md:hidden"
+        >
+          {mobileMenuOpen ? (
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          ) : (
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          )}
+        </button>
       </div>
+
+      {/* Mobile Dropdown Menu (Navbar buttons + Projects & Mentors sidepanel items) */}
+      {mobileMenuOpen && (
+        <div className="border-t border-[#DCDAD0] bg-[#FCFBF7] px-4 pb-5 pt-3 shadow-lg md:hidden">
+          {authLoaded && user ? (
+            <div className="space-y-4">
+              {/* Sidepanel Items on Phone: Projects & Mentors */}
+              <div className="space-y-1">
+                <p className="px-3.5 pb-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[#156936]">
+                  Research Hub
+                </p>
+                <Link href="/projects" className={mobileItemClass("/projects")}>
+                  <span>Projects</span>
+                  <span className="font-mono text-[10px] text-[#5A5E58]">Recruiting &amp; Completed</span>
+                </Link>
+                <Link href="/mentors" className={mobileItemClass("/mentors")}>
+                  <span>Mentors</span>
+                  <span className="font-mono text-[10px] text-[#5A5E58]">Calendar &amp; Tasks</span>
+                </Link>
+              </div>
+
+              {/* Navbar Links */}
+              <div className="space-y-1 border-t border-[#E5E3D9] pt-3">
+                <p className="px-3.5 pb-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[#7D817A]">
+                  Navigation
+                </p>
+                <Link href="/dashboard" className={mobileItemClass("/dashboard")}>
+                  Dashboard
+                </Link>
+                <Link href="/courses" className={mobileItemClass("/courses")}>
+                  Courses
+                </Link>
+                <Link href="/certificates" className={mobileItemClass("/certificates")}>
+                  Certificates
+                </Link>
+                <Link href="/profile" className={mobileItemClass("/profile")}>
+                  Profile
+                </Link>
+                <Link href="/support" className={mobileItemClass("/support")}>
+                  Support
+                </Link>
+                {communityUrl && (
+                  <a
+                    href={communityUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => trackEvent("community_click")}
+                    className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#141614] hover:bg-[#F2F1EA]"
+                  >
+                    <span>Community</span>
+                    <span className="text-xs text-[#5A5E58]">↗</span>
+                  </a>
+                )}
+              </div>
+
+              <div className="border-t border-[#E5E3D9] pt-3">
+                <button
+                  onClick={signOut}
+                  className="w-full rounded-full border border-[#CFCDBB] bg-white px-4 py-2.5 text-xs font-semibold text-[#141614] transition hover:border-[#141614] hover:bg-[#F2F1EA]"
+                >
+                  Sign out ({user.email})
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Link href="/verify" className={mobileItemClass("/verify")}>
+                Verify Certificate
+              </Link>
+              <Link href="/support" className={mobileItemClass("/support")}>
+                Support
+              </Link>
+              <button
+                onClick={signInWithGoogle}
+                className="mt-2 w-full rounded-full bg-[#141614] px-4 py-2.5 text-xs font-semibold tracking-wide text-[#F7F7F2] transition hover:bg-[#156936]"
+              >
+                Sign in with Google
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </header>
   );
 }
