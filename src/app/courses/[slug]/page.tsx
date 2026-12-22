@@ -10,6 +10,8 @@ interface CourseWithLessons {
   image_url?: string | null;
   instructor?: string | null;
   duration?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   level?: string | null;
   category?: string | null;
   details?: string | null;
@@ -213,6 +215,54 @@ export default async function CoursePage({
                 </p>
               </div>
             </div>
+
+            {(course.start_date || course.end_date) && (() => {
+              const today = new Date().toISOString().slice(0, 10);
+              const status =
+                course.end_date && today > course.end_date
+                  ? "ended"
+                  : course.start_date && today < course.start_date
+                    ? "upcoming"
+                    : "active";
+              const fmt = (d: string) => {
+                const dt = new Date(`${d}T00:00:00`);
+                return Number.isNaN(dt.getTime())
+                  ? d
+                  : dt.toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric"
+                    });
+              };
+              return (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-canvas px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                      Course Timeline
+                    </span>
+                    <span className="font-medium text-ink">
+                      {course.start_date ? fmt(course.start_date) : "Open start"} →{" "}
+                      {course.end_date ? fmt(course.end_date) : "Open finish"}
+                    </span>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                      status === "ended"
+                        ? "bg-zinc-200 text-zinc-700"
+                        : status === "upcoming"
+                          ? "bg-amber-100 text-amber-900"
+                          : "bg-emerald-100 text-emerald-800"
+                    }`}
+                  >
+                    {status === "ended"
+                      ? "Cohort Ended"
+                      : status === "upcoming"
+                        ? "Upcoming Cohort"
+                        : "Active Cohort"}
+                  </span>
+                </div>
+              );
+            })()}
 
             {/* Extended Course Details / Info */}
             {course.details && (

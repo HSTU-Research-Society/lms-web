@@ -9,6 +9,8 @@ interface RawCourse {
   image_url?: string | null;
   instructor?: string | null;
   duration?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   level?: string | null;
   category?: string | null;
   published?: boolean;
@@ -79,6 +81,8 @@ export async function getPublishedCatalog(
       image_url: course.image_url ?? null,
       instructor: course.instructor ?? null,
       duration: course.duration ?? null,
+      start_date: course.start_date ?? null,
+      end_date: course.end_date ?? null,
       level: course.level ?? null,
       category: course.category ?? null,
       totalLessons: total,

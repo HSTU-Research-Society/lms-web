@@ -11,6 +11,8 @@ export interface DashboardCourseItem {
   image_url: string | null;
   instructor: string | null;
   duration: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   level: string | null;
   category: string | null;
   totalLessons: number;
@@ -27,6 +29,37 @@ function formatLabel(value: string | null | undefined): string {
   if (!trimmed) return "";
   if (/^foundation(al)?$/i.test(trimmed)) return "Beginner";
   return trimmed;
+}
+
+function formatShortDate(iso: string): string {
+  const parsed = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+}
+
+function getTimelineBadge(
+  startDate?: string | null,
+  endDate?: string | null
+): { text: string; status: "upcoming" | "active" | "ended" } | null {
+  if (!startDate && !endDate) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  let status: "upcoming" | "active" | "ended" = "active";
+  if (endDate && today > endDate) status = "ended";
+  else if (startDate && today < startDate) status = "upcoming";
+
+  let text = "";
+  if (startDate && endDate) {
+    text = `${formatShortDate(startDate)} – ${formatShortDate(endDate)}`;
+  } else if (startDate) {
+    text = `Starts ${formatShortDate(startDate)}`;
+  } else if (endDate) {
+    text = `Ends ${formatShortDate(endDate)}`;
+  }
+  return { text, status };
 }
 
 export function DashboardCatalog({
@@ -176,6 +209,7 @@ export function DashboardCatalog({
                 {items.map((course, idx) => {
                   const displayCategory = formatLabel(course.category);
                   const displayLevel = formatLabel(course.level);
+                  const timeline = getTimelineBadge(course.start_date, course.end_date);
 
                   return (
                     <article
@@ -269,6 +303,27 @@ export function DashboardCatalog({
                             </span>
                           )}
                         </div>
+
+                        {timeline && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[10.5px]">
+                            <span
+                              className={`rounded-full px-2 py-0.5 font-semibold uppercase tracking-wider ${
+                                timeline.status === "ended"
+                                  ? "bg-zinc-200/80 text-zinc-700"
+                                  : timeline.status === "upcoming"
+                                    ? "bg-amber-100 text-amber-900"
+                                    : "bg-[#E5F0E8] text-[#0F4F28]"
+                              }`}
+                            >
+                              {timeline.status === "ended"
+                                ? "Ended"
+                                : timeline.status === "upcoming"
+                                  ? "Upcoming"
+                                  : "Active"}
+                            </span>
+                            <span className="text-[#5A5E58]">{timeline.text}</span>
+                          </div>
+                        )}
 
                         <div className="mt-auto pt-5">
                           {course.isEnrolled ? (
