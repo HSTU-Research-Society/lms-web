@@ -14,6 +14,7 @@ interface RawCourse {
   level?: string | null;
   category?: string | null;
   published?: boolean;
+  open_enrollment?: boolean;
   prerequisite_course_id?: number | null;
   lessons: { id: number; order_index: number; type: string }[] | null;
 }
@@ -93,6 +94,7 @@ export async function getPublishedCatalog(
       nextLessonId: nextLesson?.id ?? null,
       prerequisiteTitle,
       isEnrolled,
+      openEnrollment: Boolean(course.open_enrollment),
       isCompleted: isEnrolled && isCourseCompleted(course)
     };
   });

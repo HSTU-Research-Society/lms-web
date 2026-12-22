@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { SelfEnrollButton } from "@/components/SelfEnrollButton";
 
 interface CourseWithLessons {
   id: number;
@@ -16,6 +17,7 @@ interface CourseWithLessons {
   category?: string | null;
   details?: string | null;
   enforce_order?: boolean;
+  open_enrollment?: boolean;
   prerequisite_course_id?: number | null;
   lessons:
     | {
@@ -36,18 +38,22 @@ export default async function CoursePage({
   const { slug } = await params;
   const supabase = await createClient();
 
-  const [{ data: rawCourse }, { data: progressRows }, { data: certRows }] = await Promise.all([
-    supabase
-      .from("courses")
-      .select("*, lessons(id, section_title, order_index, title, type)")
-      .eq("slug", slug)
-      .single(),
-    supabase.from("progress").select("lesson_id, status, score, max_score"),
-    supabase.from("certificates").select("course_id")
-  ]);
+  const [{ data: rawCourse }, { data: progressRows }, { data: certRows }, { data: enrollRows }] =
+    await Promise.all([
+      supabase
+        .from("courses")
+        .select("*, lessons(id, section_title, order_index, title, type)")
+        .eq("slug", slug)
+        .single(),
+      supabase.from("progress").select("lesson_id, status, score, max_score"),
+      supabase.from("certificates").select("course_id"),
+      supabase.from("enrollments").select("course_id")
+    ]);
 
   if (!rawCourse) notFound();
   const course = rawCourse as unknown as CourseWithLessons;
+  const isEnrolled =
+    (enrollRows ?? []).some((e) => e.course_id === course.id) || (course.lessons?.length ?? 0) > 0;
 
   // Check optional prerequisite course completion
   let prerequisiteBlocked: { title: string; slug: string } | null = null;
@@ -140,6 +146,22 @@ export default async function CoursePage({
               alt={course.title}
               className="h-48 w-full object-cover sm:h-64"
             />
+          </div>
+        )}
+
+        {/* Open Enrollment Self-Enroll Banner */}
+        {!isEnrolled && course.open_enrollment && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#156936]/30 bg-[#E5F0E8] p-5 text-sm text-[#0F4F28]">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-wider text-[#156936]">
+                Open Enrollment Course
+              </p>
+              <p className="mt-1">
+                This course is open to all HSTURS LMS members. Enroll in one click to unlock all
+                lessons immediately.
+              </p>
+            </div>
+            <SelfEnrollButton courseId={course.id} courseSlug={course.slug} />
           </div>
         )}
 

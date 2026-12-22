@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { SelfEnrollButton } from "@/components/SelfEnrollButton";
 
 export interface DashboardCourseItem {
   id: number;
@@ -21,6 +22,7 @@ export interface DashboardCourseItem {
   nextLessonId: number | null;
   prerequisiteTitle?: string | null;
   isEnrolled: boolean;
+  openEnrollment?: boolean;
   isCompleted: boolean;
 }
 
@@ -267,6 +269,10 @@ export function DashboardCatalog({
                             <span className="rounded-full bg-[#E5F0E8] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0F4F28] shadow-xs">
                               Enrolled
                             </span>
+                          ) : course.openEnrollment ? (
+                            <span className="rounded-full bg-[#156936]/90 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white shadow-xs">
+                              Open
+                            </span>
                           ) : (
                             <span className="rounded-full bg-[#FCFBF7]/95 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#5A5E58] shadow-xs">
                               Invite Only
@@ -381,6 +387,26 @@ export function DashboardCatalog({
                                 </Link>
                               </div>
                             </>
+                          ) : course.openEnrollment ? (
+                            <div className="border-t border-[#E5E3D9] pt-4">
+                              <p className="mb-3 font-mono text-[10.5px] text-[#156936]">
+                                Open enrollment — instant access for all LMS members.
+                              </p>
+                              <div className="flex items-center gap-2.5">
+                                <SelfEnrollButton
+                                  courseId={course.id}
+                                  courseSlug={course.slug}
+                                  redirectAfter
+                                  className="flex-1 cursor-pointer rounded-full bg-[#156936] px-4 py-2 text-center text-xs font-semibold text-white transition hover:bg-[#0F4F28] disabled:opacity-50"
+                                />
+                                <Link
+                                  href={`/courses/${course.slug}`}
+                                  className="rounded-full border border-[#CFCDBB] bg-white px-3.5 py-2 text-xs font-medium text-[#141614] transition hover:border-[#141614] hover:bg-[#F2F1EA]"
+                                >
+                                  Details
+                                </Link>
+                              </div>
+                            </div>
                           ) : (
                             <div className="border-t border-[#E5E3D9] pt-4">
                               <p className="mb-3 font-mono text-[10.5px] text-[#666A63]">
