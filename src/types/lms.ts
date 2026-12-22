@@ -80,6 +80,7 @@ export interface Lesson {
   order_index: number;
   title: string;
   type: LessonType;
+  require_previous?: boolean;
   content: LessonContent;
   checkpoints?: LessonCheckpoint[] | null;
   peer_review_config?: PeerReviewConfig | null;

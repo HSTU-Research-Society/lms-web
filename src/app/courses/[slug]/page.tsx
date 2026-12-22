@@ -26,6 +26,7 @@ interface CourseWithLessons {
         order_index: number;
         title: string;
         type: string;
+        require_previous?: boolean;
       }[]
     | null;
 }
@@ -42,7 +43,7 @@ export default async function CoursePage({
     await Promise.all([
       supabase
         .from("courses")
-        .select("*, lessons(id, section_title, order_index, title, type)")
+        .select("*, lessons(id, section_title, order_index, title, type, require_previous)")
         .eq("slug", slug)
         .single(),
       supabase.from("progress").select("lesson_id, status, score, max_score"),
@@ -96,17 +97,21 @@ export default async function CoursePage({
   const pct =
     requiredLessons.length > 0 ? Math.round((completedCount / requiredLessons.length) * 100) : 0;
 
-  // Determine which lessons are unlocked under enforce_order (interactive lessons never block)
+  // Determine which lessons are unlocked progressively (interactive lessons never block)
   const unlockedIds = new Set<number>();
   for (let i = 0; i < lessonList.length; i++) {
     const lesson = lessonList[i];
-    if (!course.enforce_order || i === 0) {
+    const requiresPrev = lesson.require_previous !== false;
+    if (i === 0 || !requiresPrev) {
       unlockedIds.add(lesson.id);
     } else {
-      const prev = lessonList[i - 1];
+      let prevRequiredIdx = i - 1;
+      while (prevRequiredIdx >= 0 && lessonList[prevRequiredIdx].type === "interactive") {
+        prevRequiredIdx--;
+      }
       if (
-        prev.type === "interactive" ||
-        progressMap.get(prev.id)?.status === "completed"
+        prevRequiredIdx < 0 ||
+        progressMap.get(lessonList[prevRequiredIdx].id)?.status === "completed"
       ) {
         unlockedIds.add(lesson.id);
       }
